@@ -1,11 +1,11 @@
 digraph wildlife { rankdir=LR; graph [bgcolor="transparent",pad=.22,ranksep=.7]; node [shape=box,style="rounded,filled",fontname="Helvetica",color="#417968",fillcolor="#edf5ed",margin=".15,.1"]; edge [fontname=Helvetica,fontsize=10,color="#49655d",arrowsize=.65];
-"videos" [label="videos"];
-"taxa" [label="taxa"];
-"taxon_map" [label="taxon_map"];
-"observations" [label="observations"];
-"behavior_labels" [label="behavior_labels"];
-"video_labels" [label="video_labels"];
-"release_manifest" [label="release_manifest"];
+"videos" [label=<<B>videos</B><BR/><FONT POINT-SIZE="10">PK: source_id, video_id</FONT>>];
+"taxa" [label=<<B>taxa</B><BR/><FONT POINT-SIZE="10">PK: taxon_key</FONT>>];
+"taxon_map" [label=<<B>taxon_map</B><BR/><FONT POINT-SIZE="10">PK: source_id, animal_label</FONT>>];
+"observations" [label=<<B>observations</B><BR/><FONT POINT-SIZE="10">PK: source_id, video_id, frame_id, animal_id</FONT>>];
+"behavior_labels" [label=<<B>behavior_labels</B><BR/><FONT POINT-SIZE="10">PK: source_id, label</FONT>>];
+"video_labels" [label=<<B>video_labels</B><BR/><FONT POINT-SIZE="10">PK: source_id, video_id, label</FONT>>];
+"release_manifest" [label=<<B>release_manifest</B><BR/><FONT POINT-SIZE="10">PK: release_key</FONT>>];
 "taxa" -> "taxon_map" [label="1 to many"];
 "videos" -> "observations" [label="1 to many"];
 "taxon_map" -> "observations" [label="1 to many"];

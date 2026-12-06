@@ -7,50 +7,122 @@ import pandas as pd
 from .extract import RAW, MAM, PAN, CSV_URL, NAMES, gbif_url
 from .model import TABLES
 
-TAGS="camera_reaction tool_use object_carrying bipedal feeding chimcarrying vocalisation climbing aggression travel sex piloerection social_interaction grooming display cross_species_interaction resting no_behaviour".split()
+TAGS = "camera_reaction tool_use object_carrying bipedal feeding chimcarrying vocalisation climbing aggression travel sex piloerection social_interaction grooming display cross_species_interaction resting no_behaviour".split()
+
+
 def digest(raw):
-    h=hashlib.sha256()
+    h = hashlib.sha256()
     for f in sorted(raw.rglob("*")):
-        if f.is_file() and f.suffix in {".csv",".json"}:
-            h.update(f.relative_to(raw).as_posix().encode()+b"\x00"+hashlib.sha256(f.read_bytes()).digest())
+        if f.is_file() and f.suffix in {".csv", ".json"}:
+            h.update(
+                f.relative_to(raw).as_posix().encode()
+                + b"\x00"
+                + hashlib.sha256(f.read_bytes()).digest()
+            )
     return h.hexdigest()
 
+
 def transform(raw=RAW):
-    videos=[]; obs=[]; maps=[]; taxa={}
-    for src in ["mammalps","panaf500"]:
-        mam=src=="mammalps"
-        for path in sorted((raw/src).glob("*.json")):
-            d=json.loads(path.read_text()); info=d.get("info",{})
-            vid=info["file_id"] if mam else d["video"]
-            if vid!=path.stem: raise ValueError(f"Video filename mismatch: {path}")
-            videos.append([src,vid,"frame",info.get("num_frames"),info.get("fps"),info.get("duration_s"),MAM if mam else PAN+path.name,False])
+    videos = []
+    obs = []
+    maps = []
+    taxa = {}
+    for src in ["mammalps", "panaf500"]:
+        mam = src == "mammalps"
+        for path in sorted((raw / src).glob("*.json")):
+            d = json.loads(path.read_text())
+            info = d.get("info", {})
+            vid = info["file_id"] if mam else d["video"]
+            if vid != path.stem:
+                raise ValueError(f"Video filename mismatch: {path}")
+            videos.append(
+                [
+                    src,
+                    vid,
+                    "frame",
+                    info.get("num_frames"),
+                    info.get("fps"),
+                    info.get("duration_s"),
+                    MAM if mam else PAN + path.name,
+                    False,
+                ]
+            )
             for frame in d["frames" if mam else "annotations"]:
                 for det in frame["detections"]:
-                    a=det["attributes"] if mam else det
-                    if len(det["bbox"])!=4: raise ValueError("Invalid bbox")
-                    obs.append([src,vid,int(frame["frame_id"]),int(det["track_id" if mam else "ape_id"]),a["species"],a["action" if mam else "behaviour"],a.get("activity"),a.get("action2"),json.dumps(det["bbox"],separators=(",",":"))])
-    for src,animal in sorted({(r[0],r[4]) for r in obs}):
-        name=NAMES[animal]; d=json.loads((raw/"gbif"/(animal+".json")).read_text())
-        u=d["usage"]
-        if d["diagnostics"]["matchType"]!="EXACT" or u["canonicalName"]!=name or u["rank"]!=("SPECIES" if " " in name else "GENUS"): raise ValueError(f"Review GBIF match: {animal}")
-        k=int(u["key"]);taxa[k]=[k,name,u["rank"]];maps.append([src,animal,k,name,gbif_url(name)])
+                    a = det["attributes"] if mam else det
+                    if len(det["bbox"]) != 4:
+                        raise ValueError("Invalid bbox")
+                    obs.append(
+                        [
+                            src,
+                            vid,
+                            int(frame["frame_id"]),
+                            int(det["track_id" if mam else "ape_id"]),
+                            a["species"],
+                            a["action" if mam else "behaviour"],
+                            a.get("activity"),
+                            a.get("action2"),
+                            json.dumps(det["bbox"], separators=(",", ":")),
+                        ]
+                    )
+    for src, animal in sorted({(r[0], r[4]) for r in obs}):
+        name = NAMES[animal]
+        d = json.loads((raw / "gbif" / (animal + ".json")).read_text())
+        u = d["usage"]
+        if (
+            d["diagnostics"]["matchType"] != "EXACT"
+            or u["canonicalName"] != name
+            or u["rank"] != ("SPECIES" if " " in name else "GENUS")
+        ):
+            raise ValueError(f"Review GBIF match: {animal}")
+        k = int(u["key"])
+        taxa[k] = [k, name, u["rank"]]
+        maps.append([src, animal, k, name, gbif_url(name)])
     # Week 8 reshape: read strings explicitly, verify redundant vector, then wide -> long.
-    df=pd.read_csv(raw/"panaf20k_test.csv",dtype=str,keep_default_na=False)
-    if df.columns.tolist()!=["video",*TAGS,"label"] or not df.video.is_unique or df.video.eq("").any(): raise ValueError("Unexpected PanAf20K schema or video key")
-    flags=df[TAGS]
-    if not flags.isin(["True","False"]).all().all(): raise ValueError("Unexpected flag literal")
-    yes=flags.eq("True")
-    if yes.astype(int).values.tolist()!=df.label.map(literal_eval).tolist(): raise ValueError("Original label vector disagrees")
-    suspect=yes.no_behaviour & yes.drop(columns="no_behaviour").any(axis=1)
-    for vid,flag in zip(df.video,suspect):
-        videos.append(["panaf20k",vid,"video",None,None,None,CSV_URL,bool(flag)])
-    long=yes.assign(video_id=df.video).melt(id_vars="video_id",var_name="label")
-    positives=long.loc[long.value,["video_id","label"]].copy();positives.insert(0,"source_id","panaf20k")
-    rows=[videos,list(taxa.values()),maps,obs,[["panaf20k",t,t.replace("_"," ")] for t in TAGS],positives.values.tolist()]
-    tables={n:pd.DataFrame(r,columns=[c for c,_,_ in TABLES[n].fields]) for n,r in zip(TABLES,rows)}
-    for n,df in tables.items():
-        if df.duplicated(list(TABLES[n].pk)).any(): raise ValueError("Duplicate primary key in "+n)
-        for local,parent,remote in TABLES[n].refs:
-            audit=pd.merge(df[list(local)],tables[parent][list(remote)],left_on=list(local),right_on=list(remote),how="left",validate="many_to_one",indicator=True)
-            if not audit._merge.eq("both").all(): raise ValueError("Unmatched identity in "+n)
+    df = pd.read_csv(raw / "panaf20k_test.csv", dtype=str, keep_default_na=False)
+    if (
+        df.columns.tolist() != ["video", *TAGS, "label"]
+        or not df.video.is_unique
+        or df.video.eq("").any()
+    ):
+        raise ValueError("Unexpected PanAf20K schema or video key")
+    flags = df[TAGS]
+    if not flags.isin(["True", "False"]).all().all():
+        raise ValueError("Unexpected flag literal")
+    yes = flags.eq("True")
+    if yes.astype(int).values.tolist() != df.label.map(literal_eval).tolist():
+        raise ValueError("Original label vector disagrees")
+    suspect = yes.no_behaviour & yes.drop(columns="no_behaviour").any(axis=1)
+    for vid, flag in zip(df.video, suspect):
+        videos.append(["panaf20k", vid, "video", None, None, None, CSV_URL, bool(flag)])
+    long = yes.assign(video_id=df.video).melt(id_vars="video_id", var_name="label")
+    positives = long.loc[long.value, ["video_id", "label"]].copy()
+    positives.insert(0, "source_id", "panaf20k")
+    rows = [
+        videos,
+        list(taxa.values()),
+        maps,
+        obs,
+        [["panaf20k", t, t.replace("_", " ")] for t in TAGS],
+        positives.values.tolist(),
+    ]
+    tables = {
+        n: pd.DataFrame(r, columns=[c for c, _, _ in TABLES[n].fields])
+        for n, r in zip(TABLES, rows)
+    }
+    for n, df in tables.items():
+        if df.duplicated(list(TABLES[n].pk)).any():
+            raise ValueError("Duplicate primary key in " + n)
+        for local, parent, remote in TABLES[n].refs:
+            audit = pd.merge(
+                df[list(local)],
+                tables[parent][list(remote)],
+                left_on=list(local),
+                right_on=list(remote),
+                how="left",
+                validate="many_to_one",
+                indicator=True,
+            )
+            if not audit._merge.eq("both").all():
+                raise ValueError("Unmatched identity in " + n)
     return tables

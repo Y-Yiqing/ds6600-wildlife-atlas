@@ -1,3 +1,13 @@
-# Technical AI assistance record (for author review)
+# Generative AI use record
 
-Codex assisted with project planning, inspecting the course examples, adapting the teacher's template and Dash/PostgreSQL/Prefect patterns, wildlife data acquisition and transformation, tests, debugging, UI text, technical documentation, verification, and deriving figures and review materials. Data come from the credited original sources. The report template is Elsevier's original file. Codex did not draft a student's original report narrative, ethics or author declarations. Before submission, the author must record any further AI use and describe their own actual contributions and review. This record is not a declaration made on the author's behalf.
+Technical record as of December 6, 2026. The project author should review this record before the final submission and update it for any subsequent help.
+
+| Part | Assistance actually provided |
+|---|---|
+| Pipeline and repository | OpenAI Codex assisted with locating the instructor’s code, adapting the workflows and loaders, parsing the annotations, checking taxonomy matches, building the sample, tests, and debugging. Assisted implementation commits use the course trailer. |
+| Dashboard | Codex assisted with adapting the instructor’s Dash callbacks and deployment settings, writing the interface text and queries, and testing a public Render deployment. |
+| Database and documentation | Codex assisted with the schema, field dictionary, ER diagram, SQL examples, technical README, code provenance and verification records. Source data and third-party annotations are credited separately. |
+| Report preparation | Codex obtained Elsevier’s existing template, generated a figure from checked counts and prepared a private checklist of questions and source material. No original student report narrative, personal contribution or ethics declaration was drafted by Codex. |
+| Final author review | Before submission, the author must verify the above, record any assistance subsequently used on the report text or other parts, and describe their own review accurately. |
+
+[Instructor code mapping](TEACHING_CODE.md) · [data credits](https://y-yiqing.github.io/ds6600-wildlife-atlas/sources.html).

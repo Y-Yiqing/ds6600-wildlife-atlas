@@ -44,17 +44,22 @@ def check(path):
     with duckdb.connect(":memory:") as db:
         db.read_csv(str(path), all_varchar=True).create_view("raw")
         sql_cols = ",".join('"' + t.replace('"', '""') + '"' for t in tags)
-        db.execute(f"""
+        db.execute(
+            f"""
             CREATE TEMP VIEW positive_labels AS
             SELECT video, tag FROM (UNPIVOT raw ON {sql_cols} INTO NAME tag VALUE flag)
             WHERE CAST(flag AS BOOLEAN)
-        """)
-        results = db.execute("""
+        """
+        )
+        results = db.execute(
+            """
             SELECT (SELECT COUNT(*) FROM raw), (SELECT COUNT(DISTINCT video) FROM raw),
                    COUNT(*), COUNT(*) FILTER (WHERE tag='tool_use'),
                    COUNT(*) FILTER (WHERE tag='feeding') FROM positive_labels
-        """).fetchone()
-        summary = db.execute("""
+        """
+        ).fetchone()
+        summary = db.execute(
+            """
             WITH grouped AS (
                 SELECT video, BOOL_OR(tag='tool_use') AS tool, BOOL_OR(tag='feeding') AS feed,
                        BOOL_OR(tag='no_behaviour') AND COUNT(*)>1 AS flag
@@ -64,15 +69,32 @@ def check(path):
                    COUNT(*) FILTER (WHERE tool AND feed AND NOT flag),
                    COUNT(*) FILTER (WHERE tool AND NOT flag)
             FROM grouped
-        """).fetchone()
-    assert results == (len(rows), len(by_video), observed["positive"], observed["tool_use"], observed["feeding"])
+        """
+        ).fetchone()
+    assert results == (
+        len(rows),
+        len(by_video),
+        observed["positive"],
+        observed["tool_use"],
+        observed["feeding"],
+    )
     assert summary[:2] == (observed["both"], len(flagged))
-    return dict(split="test", sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
-                duckdb_version=duckdb.__version__, video_rows=results[0], distinct_video_ids=results[1],
-                indicator_columns=len(tags), positive_video_label_pairs=results[2],
-                tool_use_videos=results[3], feeding_videos=results[4], both_videos=summary[0],
-                no_behaviour_and_other_videos=summary[1], both_excluding_flagged=summary[2],
-                tool_use_excluding_flagged=summary[3], flag_example=flagged[:1])
+    return dict(
+        split="test",
+        sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+        duckdb_version=duckdb.__version__,
+        video_rows=results[0],
+        distinct_video_ids=results[1],
+        indicator_columns=len(tags),
+        positive_video_label_pairs=results[2],
+        tool_use_videos=results[3],
+        feeding_videos=results[4],
+        both_videos=summary[0],
+        no_behaviour_and_other_videos=summary[1],
+        both_excluding_flagged=summary[2],
+        tool_use_excluding_flagged=summary[3],
+        flag_example=flagged[:1],
+    )
 
 
 if __name__ == "__main__":

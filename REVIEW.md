@@ -1,0 +1,68 @@
+# How to review Wildlife Behavior Atlas
+
+Open the [dashboard](https://ds6600-wildlife-atlas.onrender.com), the [field guide](https://y-yiqing.github.io/ds6600-wildlife-atlas/), and this repository in a private window. All three are public. A sleeping free Render instance can take roughly a minute to wake. The [health endpoint](https://ds6600-wildlife-atlas.onrender.com/health) should return status `ok` and `source_videos` of 3170. These are source-qualified IDs.
+
+## Five visitor checks
+
+| Action | What to look for in the full release |
+|---|---|
+| Open Whole-video labels. Leave tool use and feeding selected. | 220 of 232 clips (94.8%). Among the 2,911 clips without a tool-use label, 1,048 have feeding (36.0%). The groups have different denominators. |
+| Move from results page 1 to 2, then exclude mixed no-behaviour records. | The video IDs change on page 2. Exclusion resets the page and gives 219 of 231, with 3,134 eligible clips. Nine mixed records remain preserved in the release. |
+| Open Frame evidence, use both collections, all animals, walking. Then select a video. | 13 source videos and 3,056 animal-frame records. The first eight matching records have original frame and track IDs. Use the link for the JSON or the archive member. |
+| Choose panaf500, gorilla, walking. Then change gorilla to red deer. | The first query gives a Gorilla genus match. The second gives zero and a readable explanation. Reset to both collections and all animals to recover. |
+| Open Sources & quality, then the database guide. Repeat a search at phone width. | The units and source limitations are visible. In the guide, find the compound observation key and an executable SQL example. Controls work without horizontal page overflow at 390 px. |
+
+For a direct source spot check, select the MammAlps video S1_C1_E4_V0016 with walking. Locate its JSON in the archive. At frame 0, track 1 has species red_deer, primary action walking, and higher-level activity foraging. Compare with the first row of the table. For a second check, use [the complete source CSV](https://data.bris.ac.uk/datasets/1h73erszj3ckn2qjwm4sqmr2wt/PanAf20K/annotations/test.csv) and the independent [DuckDB/Python checker](tools/check_original.py).
+
+## Official scoring and where to check each item
+
+The [Canvas assignment and rubric](https://canvas.its.virginia.edu/courses/181203/assignments/946957) determine the grade. The rows below identify evidence and remaining human judgments. They do not predict the grade.
+
+| Component | Points | Evidence or remaining author work |
+|---|---:|---|
+| Dashboard deployment | 16 | Anonymous Render URL above, direct GitHub deployment, health check, [public browser run](audit/browser-render.json). Recheck after an idle period on the submission day. |
+| Dashboard interaction | 12 | Two clip labels, anomaly exclusion, pagination, collection/animal/action filters, video detail. Try both the successful and empty searches above. |
+| Dashboard visual design | 16 | Unit-labelled charts, numeric text equivalents and counts, restrained palette, source links, small-screen browser check. A first-time visitor should try the tasks without instruction about the controls. |
+| Dashboard analysis | 16 | Within-split co-label proportions with explicit denominators and flag sensitivity. Separate frame-level action/activity comparison. Original records are reachable. Neither comparison estimates animal prevalence. |
+| Report template completeness | 16 | Author to complete all sections of the original Data in Brief template in their own words, then check the exported PDF. |
+| Report value and related work | 16 | Author to name the intended users, an actual reuse task, what the original archives already provide, and what the integrated view adds. Cite the original publications and deposits. |
+| Report description, methods and limitations | 22 | Author to describe selection, source-specific row units, transformations, keys, validation and limitations well enough for a reader to reproduce the release. [Source inventory and figure](https://y-yiqing.github.io/ds6600-wildlife-atlas/release.html). |
+| Report front and back matter | 6 | Author to verify title, authors and affiliations, abstract, keywords, ethics, CRediT, funding, competing interests and references against the template. |
+| Database design | 8 | Six related data tables, plus a standalone technical manifest. Compare the keys of videos, observations and video_labels in the [schema](src/model.py). |
+| Database dictionary | 12 | [Every field](https://y-yiqing.github.io/ds6600-wildlife-atlas/) has a type, nullability, key status and meaning. [Audit code](tools/release_evidence.py) checks the release against the live database. |
+| ER diagram | 6 | [Diagram](https://y-yiqing.github.io/ds6600-wildlife-atlas/schema.svg), [DBML](docs/wildlife.dbml), cardinalities for every relationship, plus a separate manifest. |
+| Ease of database use | 4 | A visitor can navigate by table, see what one row represents and reproduce a labelled video lookup using the example SQL. |
+| Repo organization and clarity | 12 | [README](README.md), original vs. processed storage, labelled sample, source selection manifests, [instructor code mapping](TEACHING_CODE.md) and a separate AI disclosure. |
+| Runnable repository | 10 | Original Dockerfile, pinned Python packages, placeholder-only environment example, a seeded Compose sample, a [full public CI rebuild](https://github.com/Y-Yiqing/ds6600-wildlife-atlas/actions/workflows/pipeline.yml). |
+| Offline validation | 8 | [Tests](tests), committed sample and deliberate failures including a duplicate detection, orphaned taxonomy key, malformed flag and genus mismatch. Run after dependency installation without a network. |
+
+## Reproduce the checks
+
+Use Python 3.12 or Docker. No credentials are needed for the sample. From the repository root:
+
+~~~sh
+docker compose up -d --build
+docker compose ps
+docker compose run --rm --no-deps app pytest -q
+docker compose run --rm --no-deps app python tools/check_original.py data/sample/panaf20k_test.csv
+~~~
+
+The sample website is at http://127.0.0.1:8068. The sample frame query gives 2 videos and 483 walking records. To enforce no network in the tests, use the built app image:
+
+~~~sh
+docker run --rm --network none "$(docker compose images -q app | head -1)" pytest -q
+~~~
+
+For a full independent rebuild, run the manual **rebuild pipeline** workflow on GitHub. It uses a fresh PostgreSQL service and the public sources. It never needs the production writer. [Reload test](tools/check_reload.py) checks an unchanged run, a corrected tag and rollback after a failed insert. [Selection check](tools/check_selections.py) compares the dashboard's SQL against native CSV/JSON for all label pairs, result pages and frame filter tuples.
+
+To repeat the public browser test, install Playwright and Chromium in a local Python environment, then run:
+
+~~~sh
+python -m pip install playwright
+python -m playwright install chromium
+python tools/check_browser.py https://ds6600-wildlife-atlas.onrender.com
+~~~
+
+The [filter matrix](audit/filter-matrix.json) checked 648 whole-video selections, all 3,579 result pages and 288 frame selections, including 190 empty results. These counts come from a full disposable PostgreSQL database using exactly the SQL imported by Dash. The public browser run separately exercises representative paths.
+
+The [release audit](audit/release.json) contains a full-table comparison and five warm SQL timings measured from the original workstation. Timings depend on location, network and database state. The [local reload result](audit/reload.json) and [scope of AI assistance](AI_USE.md) are separate. Keep the private, student-authored report outside this engineering review.

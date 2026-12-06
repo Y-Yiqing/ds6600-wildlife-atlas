@@ -24,5 +24,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements-pipeline.txt
+      # Exercise changed input and rollback in the empty, isolated service before the full load.
+      - run: TEST_DATABASE_URL="$NEON_DATABASE_URL_UNPOOLED" python tools/check_reload.py
       - run: python flow.py
-      - run: python -m src.load
+      - run: test "$(python -m src.load)" = unchanged
+      - run: TEST_DATABASE_URL="$NEON_DATABASE_URL_UNPOOLED" python tools/check_selections.py

@@ -56,11 +56,11 @@
     ]
   },
   "warm_query_ms": [
-    332.8,
-    288.2,
-    298.0,
-    284.5,
-    336.5
+    333.0,
+    275.2,
+    336.6,
+    276.4,
+    311.4
   ],
   "location": "local Python client to Neon, pooled read-only role",
   "schema_keys_and_full_tables_equal": true

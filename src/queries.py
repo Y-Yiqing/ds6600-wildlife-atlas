@@ -3,33 +3,77 @@ from functools import lru_cache
 import pandas as pd
 from sqlalchemy import text
 from .load import engine_for
+
+
 @lru_cache(maxsize=1)
-def reader(): return engine_for(readonly=True)
-def read(sql,**params): return pd.read_sql_query(text(sql),con=reader(),params=params)
+def reader():
+    return engine_for(readonly=True)
+
+
+def read(sql, **params):
+    return pd.read_sql_query(text(sql), con=reader(), params=params)
+
+
 def inventory():
-    return read("SELECT source_id,grain,count(*) AS videos FROM videos GROUP BY source_id,grain ORDER BY source_id")
-def frame_index(src="all",animal="all",action="walking"):
-    return read("""SELECT o.source_id,o.video_id,count(*) AS annotations,min(o.frame_id) AS first_frame,
+    return read(
+        "SELECT source_id,grain,count(*) AS videos FROM videos GROUP BY source_id,grain ORDER BY source_id"
+    )
+
+
+def frame_index(src="all", animal="all", action="walking"):
+    return read(
+        """SELECT o.source_id,o.video_id,count(*) AS annotations,min(o.frame_id) AS first_frame,
       string_agg(DISTINCT t.scientific_name, ', ' ORDER BY t.scientific_name) AS taxa
       FROM observations o JOIN taxon_map m USING(source_id,animal_label) JOIN taxa t USING(taxon_key)
       WHERE (:s='all' OR o.source_id=:s) AND (:a='all' OR o.animal_label=:a)
-        AND (:b='all' OR o.action=:b) GROUP BY o.source_id,o.video_id ORDER BY o.source_id,o.video_id""",s=src,a=animal,b=action)
-def records(src,vid,animal,action):
-    return read("""SELECT frame_id,animal_id,animal_label,action,activity,action2,bbox FROM observations
+        AND (:b='all' OR o.action=:b) GROUP BY o.source_id,o.video_id ORDER BY o.source_id,o.video_id""",
+        s=src,
+        a=animal,
+        b=action,
+    )
+
+
+def records(src, vid, animal, action):
+    return read(
+        """SELECT frame_id,animal_id,animal_label,action,activity,action2,bbox FROM observations
         WHERE source_id=:s AND video_id=:v AND (:a='all' OR animal_label=:a) AND (:b='all' OR action=:b)
-        ORDER BY frame_id,animal_id LIMIT 8""",s=src,v=vid,a=animal,b=action)
+        ORDER BY frame_id,animal_id LIMIT 8""",
+        s=src,
+        v=vid,
+        a=animal,
+        b=action,
+    )
+
+
 def contexts(action):
-    return read("""SELECT activity,count(*) AS observations,count(DISTINCT video_id) AS videos FROM observations
-        WHERE source_id='mammalps' AND (:a='all' OR action=:a) GROUP BY activity ORDER BY observations DESC""",a=action)
-def clip_summary(first,second,exclude):
-    return read("""WITH clips AS (SELECT v.video_id,v.quality_flag,
+    return read(
+        """SELECT activity,count(*) AS observations,count(DISTINCT video_id) AS videos FROM observations
+        WHERE source_id='mammalps' AND (:a='all' OR action=:a) GROUP BY activity ORDER BY observations DESC""",
+        a=action,
+    )
+
+
+def clip_summary(first, second, exclude):
+    return read(
+        """WITH clips AS (SELECT v.video_id,v.quality_flag,
         EXISTS(SELECT 1 FROM video_labels x WHERE x.source_id=v.source_id AND x.video_id=v.video_id AND x.label=:a) AS a,
         EXISTS(SELECT 1 FROM video_labels x WHERE x.source_id=v.source_id AND x.video_id=v.video_id AND x.label=:b) AS b
         FROM videos v WHERE v.source_id='panaf20k' AND (NOT :exclude OR NOT v.quality_flag))
         SELECT count(*) AS total,count(*) FILTER(WHERE a) AS first_n,count(*) FILTER(WHERE b) AS second_n,
-          count(*) FILTER(WHERE a AND b) AS both,count(*) FILTER(WHERE NOT a AND b) AS b_without_a FROM clips""",a=first,b=second,exclude=exclude).iloc[0]
-def clip_ids(first,second,exclude,page=0):
-    return read("""SELECT v.video_id,v.quality_flag FROM video_labels a JOIN video_labels b USING(source_id,video_id)
+          count(*) FILTER(WHERE a AND b) AS both,count(*) FILTER(WHERE NOT a AND b) AS b_without_a FROM clips""",
+        a=first,
+        b=second,
+        exclude=exclude,
+    ).iloc[0]
+
+
+def clip_ids(first, second, exclude, page=0):
+    return read(
+        """SELECT v.video_id,v.quality_flag FROM video_labels a JOIN video_labels b USING(source_id,video_id)
         JOIN videos v USING(source_id,video_id) WHERE a.source_id='panaf20k' AND a.label=:a AND b.label=:b
         AND (NOT :ex OR NOT v.quality_flag) ORDER BY v.video_id LIMIT 12 OFFSET :n""",
-        a=first,b=second,ex=exclude,n=12*max(0,int(page)))
+        a=first,
+        b=second,
+        ex=exclude,
+        n=12 * max(0, int(page)),
+    )

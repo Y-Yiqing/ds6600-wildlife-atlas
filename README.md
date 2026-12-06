@@ -2,7 +2,7 @@
 
 DS 6600 · University of Virginia · educational, noncommercial use.
 
-[Database documentation](https://y-yiqing.github.io/ds6600-wildlife-atlas/) · [Release evidence](docs/release.html) · [Teaching-code map](TEACHING_CODE.md) · [Data and license credits](docs/sources.html) · [AI assistance record](AI_USE.md)
+[Live dashboard](https://ds6600-wildlife-atlas.onrender.com) · [Rubric and functional checks](REVIEW.md) · [Database documentation](https://y-yiqing.github.io/ds6600-wildlife-atlas/) · [Release evidence](docs/release.html) · [Teaching-code map](TEACHING_CODE.md) · [Data and license credits](docs/sources.html) · [AI assistance record](AI_USE.md)
 
 ## What this project does
 
@@ -14,7 +14,7 @@ Find a whole video with two behavioral tags, or locate a source animal, action a
 |---|---|---|
 | [MammAlps v3](https://zenodo.org/records/15588220) | Public dense-annotations ZIP, CC BY-NC 4.0. No videos needed. | Fixed list in tools/mammalps-members.json. From archive members ordered by SHA-256 of their path, include a file when it contains a taxon with fewer than three selected files. Include the classroom exemplar as well. This favors coverage over representativeness. |
 | [PanAf500 / PanAf20K](https://data.bris.ac.uk/data/dataset/1h73erszj3ckn2qjwm4sqmr2wt) | Public Bristol archive, Non-Commercial Government Licence. Original paper and data credits in docs/sources.html. | First 12 JSON filenames in lexical order in the PanAf500 test directory, plus the complete video-level PanAf20K test CSV. |
-| [GBIF](https://techdocs.gbif.org/en/openapi/v2/species) | Public matching API. Cached response per reviewed animal name and family. | Exact canonical matches. Fox, hare, roe deer, chimpanzee and gorilla are deliberately resolved to genus here. Unexpected name/rank changes require review. |
+| [GBIF](https://techdocs.gbif.org/en/openapi/v1/species) | Public matching API. Cached response per reviewed animal name and family. | Exact canonical matches. Fox, hare, roe deer, chimpanzee and gorilla are deliberately resolved to genus here. Unexpected name/rank changes require review. |
 
 ## How the pipeline works
 
@@ -55,4 +55,8 @@ With dependencies installed, both commands work without network access. For the 
 
 See AI_USE.md for the technical assistance record. Code provenance and licenses for the source annotations are listed separately. No new license is asserted on third-party materials.
 
+Every AI-assisted implementation commit carries an Assisted-by trailer.
+
 The frozen rebuild uses the seven GBIF API snapshots shipped in data/sample/gbif and verifies all raw input hashes. To inspect current upstream taxonomy separately, call src.extract.pull with a fresh directory and live_taxonomy=True. Do not substitute a live result into the frozen edition without reviewing its name, rank and key.
+
+[Session-by-session course mapping (中文)](COURSE_MAP.md) · [full filter check results](audit/filter-matrix.json) · [transaction and rollback check](audit/reload.json)
