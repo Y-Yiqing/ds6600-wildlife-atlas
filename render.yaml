@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: ds6600-wildlife-atlas
+    runtime: python
+    plan: free
+    region: virginia
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 src.app:server
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.9
+      - key: NEON_DATABASE_URL_POOLED
+        sync: false

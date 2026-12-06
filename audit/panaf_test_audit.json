@@ -1,0 +1,18 @@
+{
+  "split": "test",
+  "sha256": "f8940e7c71a60c320238a7712261185189e6ec0593d58919dd78702e097e2b91",
+  "duckdb_version": "1.4.3",
+  "video_rows": 3143,
+  "distinct_video_ids": 3143,
+  "indicator_columns": 18,
+  "positive_video_label_pairs": 6561,
+  "tool_use_videos": 232,
+  "feeding_videos": 1268,
+  "both_videos": 220,
+  "no_behaviour_and_other_videos": 9,
+  "both_excluding_flagged": 219,
+  "tool_use_excluding_flagged": 231,
+  "flag_example": [
+    "acp000b783"
+  ]
+}

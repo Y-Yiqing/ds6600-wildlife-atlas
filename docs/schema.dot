@@ -1,0 +1,14 @@
+digraph wildlife { rankdir=LR; graph [bgcolor="transparent",pad=.22,ranksep=.7]; node [shape=box,style="rounded,filled",fontname="Helvetica",color="#417968",fillcolor="#edf5ed",margin=".15,.1"]; edge [fontname=Helvetica,fontsize=10,color="#49655d",arrowsize=.65];
+"videos" [label="videos"];
+"taxa" [label="taxa"];
+"taxon_map" [label="taxon_map"];
+"observations" [label="observations"];
+"behavior_labels" [label="behavior_labels"];
+"video_labels" [label="video_labels"];
+"release_manifest" [label="release_manifest"];
+"taxa" -> "taxon_map" [label="1 to many"];
+"videos" -> "observations" [label="1 to many"];
+"taxon_map" -> "observations" [label="1 to many"];
+"videos" -> "video_labels" [label="1 to many"];
+"behavior_labels" -> "video_labels" [label="1 to many"];
+}

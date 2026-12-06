@@ -1,0 +1,67 @@
+{
+  "tables": {
+    "videos": 3170,
+    "taxa": 7,
+    "taxon_map": 7,
+    "observations": 10782,
+    "behavior_labels": 18,
+    "video_labels": 6561
+  },
+  "raw_digest": "40042e2fe300ee2371b78156f10a65c75a77678a6ebaeba15049114851e859f2",
+  "inventory": [
+    {
+      "source_id": "mammalps",
+      "grain": "frame",
+      "videos": 15
+    },
+    {
+      "source_id": "panaf20k",
+      "grain": "video",
+      "videos": 3143
+    },
+    {
+      "source_id": "panaf500",
+      "grain": "frame",
+      "videos": 12
+    }
+  ],
+  "clip_query": {
+    "total": 3143,
+    "first_n": 232,
+    "second_n": 1268,
+    "both": 220,
+    "b_without_a": 1048
+  },
+  "mixed_excluded": {
+    "total": 3134,
+    "first_n": 231,
+    "second_n": 1265,
+    "both": 219,
+    "b_without_a": 1046
+  },
+  "walking": {
+    "annotations": 3056,
+    "source_videos": 13,
+    "contexts": [
+      {
+        "activity": "foraging",
+        "observations": 1811,
+        "videos": 7
+      },
+      {
+        "activity": "vigilance",
+        "observations": 72,
+        "videos": 1
+      }
+    ]
+  },
+  "warm_query_ms": [
+    332.8,
+    288.2,
+    298.0,
+    284.5,
+    336.5
+  ],
+  "location": "local Python client to Neon, pooled read-only role",
+  "schema_keys_and_full_tables_equal": true
+}

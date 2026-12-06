@@ -1,0 +1,28 @@
+# Adapted from jkropko/contrans2026/.github/workflows/pipeline.yml.
+# Frozen academic release: manual reproducibility run on a disposable database.
+name: rebuild pipeline
+on: workflow_dispatch
+jobs:
+  run-flow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: wildlife_atlas_ds6600
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NEON_DATABASE_URL_UNPOOLED: postgresql://postgres:local_ci_only@localhost/wildlife_atlas_ds6600
+      PREFECT_SERVER_ANALYTICS_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-pipeline.txt
+      - run: python flow.py
+      - run: python -m src.load

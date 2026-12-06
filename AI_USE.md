@@ -1,0 +1,3 @@
+# Technical AI assistance record (for author review)
+
+Codex assisted with project planning, inspecting the course examples, adapting the teacher's template and Dash/PostgreSQL/Prefect patterns, wildlife data acquisition and transformation, tests, debugging, UI text, technical documentation, verification, and deriving figures and review materials. Data come from the credited original sources. The report template is Elsevier's original file. Codex did not draft a student's original report narrative, ethics or author declarations. Before submission, the author must record any further AI use and describe their own actual contributions and review. This record is not a declaration made on the author's behalf.
