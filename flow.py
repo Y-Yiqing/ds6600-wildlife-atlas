@@ -4,7 +4,7 @@ from src.extract import pull
 from src.transform import transform
 from src.load import load
 
-extract_annotations = task(pull, name="fetch source annotations", retries=2, retry_delay_seconds=5)
+extract_annotations = task(pull, name="extract_annotations", retries=2, retry_delay_seconds=60)
 
 
 @task(name="check relationships")

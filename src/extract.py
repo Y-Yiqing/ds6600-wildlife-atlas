@@ -2,13 +2,12 @@
 import hashlib
 import io
 import json
+import time
 from pathlib import Path
 from urllib.parse import urlencode
 from zipfile import ZipFile
 
 import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data/raw"
@@ -56,23 +55,20 @@ def gbif_url(name):
 
 
 def pull(raw=RAW, *, live_taxonomy=False):
-    session = requests.Session()
-    session.headers.update(
-        {
-            "User-Agent": "DS6600-wildlife-atlas/1.0 (https://github.com/Y-Yiqing/ds6600-wildlife-atlas)"
-        }
-    )
-    session.mount(
-        "https://",
-        HTTPAdapter(
-            max_retries=Retry(total=3, backoff_factor=1, status_forcelist=(429, 500, 502, 503, 504))
-        ),
-    )
+    # User agent as in Kropko's contrans.__init__ (contrans.py lines 21-25).
+    useragent = f"wildlife-atlas/1.0 (https://github.com/Y-Yiqing/ds6600-wildlife-atlas) python-requests/{requests.__version__}"
+    headers = {"User-Agent": useragent}
 
     def read(url):
-        r = session.get(url, timeout=(10, 90))
-        r.raise_for_status()
-        return r.content
+        # Rate-limit handling from contrans.get_sponsored_legislation_member (contrans.py lines 144-149).
+        # Any other failure raises; flow.py retries the whole task as Kropko's flow.py does.
+        while True:
+            r = requests.get(url, headers=headers, timeout=(10, 90))
+            if r.status_code == 429:  # rate limited: wait, then retry the same request
+                time.sleep(60)
+                continue
+            r.raise_for_status()
+            return r.content
 
     def cached(path, url):
         if not path.exists():

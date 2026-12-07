@@ -6,6 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from html import escape
 from src.model import TABLES, Table, fields
 import subprocess
+import pandas as pd
 
 out = Path(__file__).resolve().parents[1] / "docs"
 model = dict(TABLES)
@@ -26,17 +27,80 @@ dot = [
 ]
 
 
-def table_to_dbml(table_name, column_specs, primary_key):
-    # Adapted from Kropko's contrans.pandas_df_to_dbml (contrans.py lines 422–438).
-    # The model used to create the PostgreSQL tables supplies types and annotations. A DataFrame dtype alone
-    # cannot preserve a compound PK, nullability or the widths of integer columns.
+# Kropko, contrans2026/contrans.py lines 422-449 (notebooks/demo_10_15_2026.ipynb), copied as written
+# except for one added line so boolean columns are not reported as varchar.
+def pandas_df_to_dbml(df: pd.DataFrame, table_name: str) -> str:
+    """
+    Converts a pandas DataFrame to a DBML string.
+
+    Args:
+        df: The pandas DataFrame to convert.
+        table_name: The name of the table in the DBML schema.
+
+    Returns:
+        A DBML string representing the DataFrame schema.
+    """
     dbml_string = f"Table {table_name} {{\n"
-    for column_name, dbml_type in column_specs:
+    for column_name, column_type in df.dtypes.items():
+        dbml_type = map_pandas_dtype_to_dbml_type(column_type)
         dbml_string += f"  {column_name} {dbml_type}\n"
-    if len(primary_key) > 1:
-        dbml_string += "  indexes {\n    (" + ", ".join(primary_key) + ") [pk]\n  }\n"
     dbml_string += "}\n"
     return dbml_string
+
+
+def map_pandas_dtype_to_dbml_type(dtype) -> str:
+    """Maps a pandas dtype to a DBML type."""
+    dtype_name = str(dtype)
+    if "int" in dtype_name:
+        return "int"
+    if "float" in dtype_name:
+        return "float"
+    if "datetime" in dtype_name:
+        return "datetime"
+    if "bool" in dtype_name:  # added for quality_flag
+        return "boolean"
+    return "varchar"
+
+
+# An empty DataFrame typed like each PostgreSQL table, so the instructor's function sees the database types.
+PANDAS = {
+    "text": "object",
+    "integer": "int64",
+    "bigint": "int64",
+    "double precision": "float64",
+    "boolean": "bool",
+    "timestamp with time zone": "datetime64[ns, UTC]",
+}
+
+
+def typed_frame(t):
+    return pd.DataFrame(
+        {c: pd.Series(dtype=PANDAS[typ.split(" NOT NULL")[0]]) for c, typ, _ in t.fields}
+    )
+
+
+def with_keys(block, t):
+    """Add each field's key, nullability and meaning to the instructor's table block.
+
+    The instructor's function writes only names and types, so the dictionary page and the DBML file
+    would otherwise disagree. dbdiagram and dbdocs read the same settings syntax.
+    """
+    info = {c: (typ, note) for c, typ, note in t.fields}
+    lines = []
+    for x in block.splitlines():
+        name = x.split()[0] if x.startswith("  ") and x.split() else None
+        if name in info:
+            typ, note = info[name]
+            settings = ["pk"] if len(t.pk) == 1 and name == t.pk[0] else []
+            if "NOT NULL" in typ:
+                settings.append("not null")
+            settings.append("note: '" + note.replace("\\", "\\\\").replace("'", "\\'") + "'")
+            x += " [" + ", ".join(settings) + "]"
+        lines.append(x)
+    block = "\n".join(lines) + "\n"
+    if len(t.pk) == 1:
+        return block
+    return block[: -len("}\n")] + "  indexes {\n    (" + ", ".join(t.pk) + ") [pk]\n  }\n}\n"
 
 
 dbml = []
@@ -44,28 +108,17 @@ sections = []
 for name, t in model.items():
     pk_text = ", ".join(t.pk)
     dot.append(f'"{name}" [label=<<B>{name}</B><BR/><FONT POINT-SIZE="10">PK: {pk_text}</FONT>>];')
-    column_specs = []
     rows = []
     for c, typ, note in t.fields:
         pk = c in t.pk
         parents = [p + "." + r[l.index(c)] for l, p, r in t.refs if c in l]
         keystatus = ("PK" if pk else "") + (" → " + ", ".join(parents) if parents else "")
-        dbtype = typ.split(" NOT NULL")[0]
-        dbtype = {"double precision": "double", "timestamp with time zone": "timestamptz"}.get(
-            dbtype, dbtype
-        )
-        opts = (
-            (["pk"] if pk and len(t.pk) == 1 else [])
-            + (["not null"] if "NOT NULL" in typ else [])
-            + ["note: '" + note.replace("'", "\\'") + "'"]
-        )
-        column_specs.append((c, dbtype + " [" + ", ".join(opts) + "]"))
         rows.append(
             "<tr>"
             + "".join("<td>" + escape(str(z)) + "</td>" for z in [c, typ, keystatus or "—", note])
             + "</tr>"
         )
-    dbml.append(table_to_dbml(name, column_specs, t.pk).rstrip("\n"))
+    dbml.append(with_keys(pandas_df_to_dbml(typed_frame(t), name), t).rstrip("\n"))
     sections.append(
         f'<section id="{name}"><h2>{name}</h2><p>{escape(t.grain)}</p><div class="scroll"><table><thead><tr><th>Field</th><th>Type and nullability</th><th>Key / target</th><th>Meaning</th></tr></thead><tbody>'
         + "".join(rows)

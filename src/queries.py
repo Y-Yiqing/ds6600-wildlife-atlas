@@ -45,6 +45,19 @@ def records(src, vid, animal, action):
     )
 
 
+def taxa_for(src, vid, animal, action):
+    return read(
+        """SELECT DISTINCT t.scientific_name,t.matched_rank FROM observations o
+        JOIN taxon_map m USING(source_id,animal_label) JOIN taxa t USING(taxon_key)
+        WHERE o.source_id=:s AND o.video_id=:v AND (:a='all' OR o.animal_label=:a) AND (:b='all' OR o.action=:b)
+        ORDER BY t.scientific_name""",
+        s=src,
+        v=vid,
+        a=animal,
+        b=action,
+    )
+
+
 def contexts(action):
     return read(
         """SELECT activity,count(*) AS observations,count(DISTINCT video_id) AS videos FROM observations
@@ -76,4 +89,15 @@ def clip_ids(first, second, exclude, page=0):
         b=second,
         ex=exclude,
         n=12 * max(0, int(page)),
+    )
+
+
+def pair_counts(exclude):
+    """Cross-tabulate every pair of whole-video tags; the diagonal holds each tag's own count."""
+    return read(
+        """WITH clips AS (SELECT video_id FROM videos WHERE source_id='panaf20k' AND (NOT :ex OR NOT quality_flag)),
+        tags AS (SELECT l.video_id,l.label FROM video_labels l JOIN clips c USING(video_id) WHERE l.source_id='panaf20k')
+        SELECT a.label AS first_tag,b.label AS second_tag,count(*) AS n_both,(SELECT count(*) FROM clips) AS total
+        FROM tags a JOIN tags b USING(video_id) GROUP BY a.label,b.label ORDER BY a.label,b.label""",
+        ex=exclude,
     )

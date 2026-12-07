@@ -2,15 +2,16 @@
 
 Open the [dashboard](https://ds6600-wildlife-atlas.onrender.com), the [field guide](https://y-yiqing.github.io/ds6600-wildlife-atlas/), and this repository in a private window. All three are public. A sleeping free Render instance can take roughly a minute to wake. The [health endpoint](https://ds6600-wildlife-atlas.onrender.com/health) should return status `ok` and `source_videos` of 3170. These are source-qualified IDs.
 
-## Five visitor checks
+## Six visitor checks
 
 | Action | What to look for in the full release |
 |---|---|
-| Open Whole-video labels. Leave tool use and feeding selected. | 220 of 232 clips (94.8%). Among the 2,911 clips without a tool-use label, 1,048 have feeding (36.0%). The groups have different denominators. |
-| Move from results page 1 to 2, then exclude mixed no-behaviour records. | The video IDs change on page 2. Exclusion resets the page and gives 219 of 231, with 3,134 eligible clips. Nine mixed records remain preserved in the release. |
-| Open Frame evidence, use both collections, all animals, walking. Then select a video. | 13 source videos and 3,056 animal-frame records. The first eight matching records have original frame and track IDs. Use the link for the JSON or the archive member. |
-| Choose panaf500, gorilla, walking. Then change gorilla to red deer. | The first query gives a Gorilla genus match. The second gives zero and a readable explanation. Reset to both collections and all animals to recover. |
-| Open Sources & quality, then the database guide. Repeat a search at phone width. | The units and source limitations are visible. In the guide, find the compound observation key and an executable SQL example. Controls work without horizontal page overflow at 390 px. |
+| Open **Behaviors seen together**. Leave tool use and feeding selected. | 220 of 232 videos (94.8%). Among the 2,911 videos without tool use, 1,048 are tagged feeding (36.0%), so feeding is 2.6 times as common with tool use. The two groups have different denominators. |
+| Move from results page 1 to 2, then tick the box that leaves out doubtful “no behaviour” videos. | The video IDs change on page 2. The box resets the page and gives 219 of 231, with 3,134 videos counted. The nine doubtful videos stay in the release. |
+| Click any square of the heatmap that is not on the diagonal. | Both menus switch to that square's row and column, and the sentence, bar chart and table update. Hover shows the counts behind the colour. |
+| Open **Animals, frame by frame**, keep both datasets, all animals, walking. Then pick a video. | 13 matching videos and 3,056 animal-in-frame rows. The first eight rows show the original frame and animal numbers. The link opens the JSON or the archive. |
+| Choose PanAf500, gorilla, walking. Then change gorilla to red deer. | The first search shows a GBIF match at genus level (Gorilla). The second finds no video and says so. Reset to both datasets and all animals to recover. |
+| Open **Where the data comes from**, then the database guide. Repeat a search at phone width. | Each source says what one record describes. In the guide, find the compound observation key and an SQL example. Controls work without sideways scrolling at 390 px. |
 
 For a direct source spot check, select the MammAlps video S1_C1_E4_V0016 with walking. Locate its JSON in the archive. At frame 0, track 1 has species red_deer, primary action walking, and higher-level activity foraging. Compare with the first row of the table. For a second check, use [the complete source CSV](https://data.bris.ac.uk/datasets/1h73erszj3ckn2qjwm4sqmr2wt/PanAf20K/annotations/test.csv) and the independent [DuckDB/Python checker](tools/check_original.py).
 
@@ -21,9 +22,9 @@ The [Canvas assignment and rubric](https://canvas.its.virginia.edu/courses/18120
 | Component | Points | Evidence or remaining author work |
 |---|---:|---|
 | Dashboard deployment | 16 | Anonymous Render URL above, direct GitHub deployment, health check, [public browser run](audit/browser-render.json). Recheck after an idle period on the submission day. |
-| Dashboard interaction | 12 | Two clip labels, anomaly exclusion, pagination, collection/animal/action filters, video detail. Try both the successful and empty searches above. |
-| Dashboard visual design | 16 | Unit-labelled charts, numeric text equivalents and counts, restrained palette, source links, small-screen browser check. A first-time visitor should try the tasks without instruction about the controls. |
-| Dashboard analysis | 16 | Within-split co-label proportions with explicit denominators and flag sensitivity. Separate frame-level action/activity comparison. Original records are reachable. Neither comparison estimates animal prevalence. |
+| Dashboard interaction | 12 | Two tag menus, the doubtful-label box, a clickable heatmap that sets both menus, result pages, dataset/animal/action filters and video detail. Try both the successful and empty searches above. |
+| Dashboard visual design | 16 | Three-step instructions at the top, plain-language tab names and labels, Yes/No instead of True/False, readable boxes, the instructor's Bootstrap theme and table component, numeric text beside every chart, small-screen browser check. A first-time visitor should try the tasks without being told about the controls. |
+| Dashboard analysis | 16 | Co-tag proportions with explicit denominators, the ratio with and without the first tag, a heatmap of that ratio for every pair, and a doubtful-label sensitivity check. Separate frame-level action/activity comparison. Original records are reachable. None of this estimates prevalence in the wild. |
 | Report template completeness | 16 | Author to complete all sections of the original Data in Brief template in their own words, then check the exported PDF. |
 | Report value and related work | 16 | Author to name the intended users, an actual reuse task, what the original archives already provide, and what the integrated view adds. Cite the original publications and deposits. |
 | Report description, methods and limitations | 22 | Author to describe selection, source-specific row units, transformations, keys, validation and limitations well enough for a reader to reproduce the release. [Source inventory and figure](https://y-yiqing.github.io/ds6600-wildlife-atlas/release.html). |
@@ -34,7 +35,7 @@ The [Canvas assignment and rubric](https://canvas.its.virginia.edu/courses/18120
 | Ease of database use | 4 | A visitor can navigate by table, see what one row represents and reproduce a labelled video lookup using the example SQL. |
 | Repo organization and clarity | 12 | [README](README.md), original vs. processed storage, labelled sample, source selection manifests, [instructor code mapping](TEACHING_CODE.md) and a separate AI disclosure. |
 | Runnable repository | 10 | Original Dockerfile, pinned Python packages, placeholder-only environment example, a seeded Compose sample, a [full public CI rebuild](https://github.com/Y-Yiqing/ds6600-wildlife-atlas/actions/workflows/pipeline.yml). |
-| Offline validation | 8 | [Tests](tests), committed sample and deliberate failures including a duplicate detection, orphaned taxonomy key, malformed flag and genus mismatch. Run after dependency installation without a network. |
+| Offline validation | 8 | 26 [tests](tests) on the committed, [documented sample](data/sample/README.md), with no network. Deliberate failures include a duplicate frame, an orphaned taxonomy key, a malformed flag and a GBIF name or rank change. The dashboard SQL is run through DuckDB and compared with counts from the files. `python tools/check_planted_bugs.py` plants six known bugs one at a time; each one makes pytest fail. |
 
 ## Reproduce the checks
 

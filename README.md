@@ -1,64 +1,148 @@
 # Wildlife Behavior Atlas
 
-DS 6600 · University of Virginia · educational, noncommercial use.
+This pipeline collects behavior annotations from three public camera-trap datasets (MammAlps, PanAf500 and PanAf20K), checks each animal name against GBIF, and loads the result into PostgreSQL. The dashboard shows which behaviors are tagged together in the same video and finds the exact frames where an animal was annotated doing something.
 
-[第一次使用看板](START_HERE_ZH.md) · [逐文件核查代码来源](CODE_ORIGINS_ZH.md)
+**Live dashboard:** [ds6600-wildlife-atlas.onrender.com](https://ds6600-wildlife-atlas.onrender.com)
 
-[Live dashboard](https://ds6600-wildlife-atlas.onrender.com) · [Rubric and functional checks](REVIEW.md) · [Database documentation](https://y-yiqing.github.io/ds6600-wildlife-atlas/) · [Release evidence](docs/release.html) · [Teaching-code map](TEACHING_CODE.md) · [Data and license credits](docs/sources.html) · [AI assistance record](AI_USE.md)
+DS 6600 · University of Virginia · educational, noncommercial use. [Review guide](REVIEW.md) · [Teaching-code map](TEACHING_CODE.md) · [AI assistance record](AI_USE.md)
+
+---
 
 ## What this project does
 
-Find a whole video with two behavioral tags, or locate a source animal, action and frame in a dense annotation file. The clip and frame tabs use different observation units. The public release contains 15 MammAlps frame files, 12 PanAf500 frame files, and all 3,143 clip IDs in the PanAf20K **test** split. The latter two collections come from the same PanAf project. Their IDs are not assumed to identify the same recording.
+Researchers who film wild animals with camera traps describe behavior at two different levels. Some datasets tag a whole video with every behavior that appears in it. Others draw a box around each animal in each frame and name its action. The two kinds of record answer different questions, and a reader can easily mix them up. This project keeps both kinds in one database without merging them, so each count states what one record means.
+
+A visitor can find out, for example, that 220 of the 232 PanAf20K test videos tagged *tool use* are also tagged *feeding* (94.8%), compared with 1,048 of the 2,911 videos without tool use (36.0%). A heatmap compares every pair of behaviors in the same way. A second tab lists the frames where a chosen animal performs a chosen action, with the original frame number and box, and links back to the source file. The release contains 15 MammAlps frame files, 12 PanAf500 frame files and all 3,143 videos in the PanAf20K **test** split.
 
 ## Data sources
 
-| Source | Access and selection | What is used |
-|---|---|---|
-| [MammAlps v3](https://zenodo.org/records/15588220) | Public dense-annotations ZIP, CC BY-NC 4.0. No videos needed. | Fixed list in tools/mammalps-members.json. From archive members ordered by SHA-256 of their path, include a file when it contains a taxon with fewer than three selected files. Include the classroom exemplar as well. This favors coverage over representativeness. |
-| [PanAf500 / PanAf20K](https://data.bris.ac.uk/data/dataset/1h73erszj3ckn2qjwm4sqmr2wt) | Public Bristol archive, Non-Commercial Government Licence. Original paper and data credits in docs/sources.html. | First 12 JSON filenames in lexical order in the PanAf500 test directory, plus the complete video-level PanAf20K test CSV. |
-| [GBIF](https://techdocs.gbif.org/en/openapi/v1/species) | Public matching API. Cached response per reviewed animal name and family. | Exact canonical matches. Fox, hare, roe deer, chimpanzee and gorilla are deliberately resolved to genus here. Unexpected name/rank changes require review. |
+| Source | What it provides | Access | License |
+|---|---|---|---|
+| [MammAlps v3](https://zenodo.org/records/15588220) | Frame-by-frame boxes, species, primary and secondary action, and broader activity for Alpine mammals. 15 annotation files are used. | Public ZIP on Zenodo, no key | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
+| [PanAf500](https://data.bris.ac.uk/data/dataset/1h73erszj3ckn2qjwm4sqmr2wt) | Frame-by-frame boxes and behaviour for chimpanzees and gorillas. 12 test JSON files are used. | Public HTTPS files at the University of Bristol, no key | [Non-Commercial Government Licence v2](https://www.nationalarchives.gov.uk/doc/non-commercial-government-licence/version/2/) |
+| [PanAf20K test split](https://data.bris.ac.uk/datasets/1h73erszj3ckn2qjwm4sqmr2wt/PanAf20K/annotations/test.csv) | 18 true/false behavior tags for each of the 3,143 test videos | Public CSV at the same deposit, no key | Non-Commercial Government Licence v2 |
+| [GBIF species match API](https://techdocs.gbif.org/en/openapi/v1/species) | Scientific name, rank and GBIF key for each animal label | Public REST API, no key | GBIF Backbone Taxonomy, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+How the sources relate. Every animal label in MammAlps and PanAf500 is linked to a GBIF taxon through the `taxon_map` table. PanAf500 and PanAf20K come from the same Pan African Programme, but their video IDs are not assumed to identify the same recording, so the two are not joined video by video.
+
+Notes for a future reader:
+
+- **MammAlps.** The annotations come as one ZIP archive. `src/extract.py` checks its SHA-256 digest before reading, so a changed edition stops the pipeline. The 15 files are listed in `tools/mammalps-members.json`. They were chosen from archive members ordered by the SHA-256 of their path, taking a file whenever it adds a species with fewer than three selected files, plus the classroom example file. The selection favors species coverage over representativeness.
+- **PanAf500.** The first 12 JSON filenames in lexical order in the test directory (`tools/panaf500-members.json`). Frame numbers start at 1, and the files give no frame rate.
+- **PanAf20K.** Each flag is the string `True` or `False`. The CSV also stores the same flags as a list in a `label` column, and the pipeline stops if the two disagree. Nine videos are tagged *no behaviour* together with another behavior. They are kept and flagged, and the dashboard can leave them out.
+- **GBIF.** Matching sends the name with its family. Fox, hare, roe deer, chimpanzee and gorilla are deliberately resolved only to genus. The seven replies are frozen in `data/sample/gbif/`, and a changed name, rank or key stops the load for review. The pipeline makes seven GBIF calls in total.
+
+Full credits for each dataset and its authors are in [docs/sources.html](https://y-yiqing.github.io/ds6600-wildlife-atlas/sources.html).
 
 ## How the pipeline works
 
-1. `python -m src.extract` downloads the manifest-selected annotation files and caches GBIF responses in data/raw. The fixed archive checksum guards the selected MammAlps version. Existing inputs are reused. The sample under data/sample can be processed offline.
-2. `src/transform.py` normalizes the frame JSON, verifies the CSV indicator vector, turns true flags into video-label records and audits all joins. It preserves the original label spellings, secondary action, bounding box and frame index.
-3. `python -m src.load` constructs six related data tables and one technical metadata table. It records an input digest, skips an identical release, and replaces changed data in a single transaction. The target database must be dedicated to this project and called `wildlife_atlas_ds6600`.
-4. `src.app:server` serves Dash through Gunicorn. In production, the pooled database role can select the project tables but cannot insert or delete.
-5. Optional `python flow.py` runs acquisition, validation and loading as Prefect tasks. Install requirements-pipeline.txt first. The manual Actions workflow rebuilds a disposable database.
+```
+src/extract.py     downloads the selected annotation files and GBIF replies to data/raw/ and checks their digests
+src/transform.py   parses the two JSON layouts and the CSV, checks every join, returns six tables
+src/model.py       one description of each table, used for the PostgreSQL DDL and the documentation
+src/load.py        writes the six tables to PostgreSQL in one transaction
+src/queries.py     the SQL the dashboard runs
+src/app.py         the Dash app the deployment runs
+flow.py            runs extract, transform and load as Prefect tasks
+```
+
+1. `python -m src.extract` downloads the files listed in the selection manifests and the GBIF replies into `data/raw/`. Files already there are reused. All input digests must match `audit/input-checksums.json`.
+2. `src/transform.py` turns each frame annotation into one row per animal per frame, keeping the original spellings, secondary action, box and frame number. It checks the CSV flag list, turns every `True` flag into one video-label row, and confirms with `pandas.merge(validate="many_to_one", indicator=True)` that every foreign key finds its parent. `data/processed/` stays empty because the tables go straight to the loader.
+3. `python -m src.load` creates the tables with their keys and writes them with `pandas.to_sql` (chunk size 1000) inside one transaction. It stores a digest of the inputs and skips the load when nothing changed. The target database must be called `wildlife_atlas_ds6600`.
+4. Render serves `src.app:server` through Gunicorn. In production the app connects with a pooled, read-only database role.
+5. `python flow.py` runs the same steps as Prefect tasks. The extraction task retries twice, 60 seconds apart. The manual **rebuild pipeline** workflow on GitHub Actions runs `flow.py` against a fresh PostgreSQL service.
+
+## Database
+
+PostgreSQL 16: Neon in production and a local container for the sample. There are six data tables and one technical table.
+
+- `videos` has one row per source video. Each video has many `observations` (one animal in one frame) and many `video_labels` (one positive whole-video tag).
+- `taxa` has one row per GBIF taxon. Each taxon has many `taxon_map` rows, and each `taxon_map` row (one animal label in one source) has many `observations`.
+- `behavior_labels` lists the 18 PanAf20K tags. Each tag has many `video_labels`.
+- `release_manifest` stores the input digest of the current load and is not linked to the other tables.
+
+Video IDs are unique only within a source, so most keys are compound, for example (`source_id`, `video_id`, `frame_id`, `animal_id`) for an observation.
+
+**Documentation:** [y-yiqing.github.io/ds6600-wildlife-atlas](https://y-yiqing.github.io/ds6600-wildlife-atlas/) has the field dictionary, the ER diagram, the [DBML schema](docs/wildlife.dbml) and an example SQL query. `tools/build_docs.py` generates all of it from `src/model.py`.
 
 ## Running this yourself
 
-**Sample without cloud keys.** Install Docker and run `docker compose up -d --build`. Visit **http://127.0.0.1:8068**. Docker seeds a private Postgres 16 volume and starts the app. Expect a few minutes for the initial image download/build. This sample has 2 source-qualified frame videos and 16 whole-video CSV rows. On the frame tab, walking gives **2 videos / 483 records**. `docker compose logs seed` shows the import outcome. `docker compose stop` preserves the sample. No user database is needed.
+### What you need
 
-**Full release.** Use Python 3.12. Install requirements.txt, set NEON_DATABASE_URL_UNPOOLED to a writable dedicated database, NEON_DATABASE_URL_POOLED to a read-only connection. Then run the three commands below. The loader creates constrained tables and stores an input fingerprint. Grant your app role SELECT on the project tables and USAGE on their schema. Credentials belong in an ignored .env or the provider's secret store. Source API calls used here do not require keys.
+The sample needs only Docker. No source needs an API key. For the full release you also need Python 3.12 and two connection strings for a dedicated PostgreSQL database: one that can write and one read-only. Copy `.env.example` to `.env` and fill in your own values:
 
-```sh
+```
+cp .env.example .env
+```
+
+Never commit `.env`. It is already in `.gitignore`. If a real connection string is ever committed, change that database password; deleting the line does not remove it from the history.
+
+### Running it
+
+The sample runs in two containers without any credentials:
+
+```
+docker compose build
+docker compose up
+```
+
+Then open http://127.0.0.1:8068. The first build downloads the Python and PostgreSQL images and takes a few minutes. A one-time `seed` container loads `data/sample/` into a private PostgreSQL volume before the app starts. On the frame tab, *walking* gives 2 videos and 483 rows.
+
+For the full release, set both URLs in `.env` and run:
+
+```
 python -m src.extract
 python -m src.load
 gunicorn --bind 127.0.0.1:8066 src.app:server
 ```
 
-A cached full load took about eight seconds from the original workstation to Neon. Source fetching depends on the archive and network. The raw files are not committed in bulk. Frozen filenames, the archive reference and SHA-256 input digests in audit/ identify this edition.
+`python flow.py` runs the first two steps as a Prefect flow instead; install `requirements-pipeline.txt` first. The download time depends on the network. With the files cached, the load to Neon took about eight seconds from the original workstation. After loading, give the app's role `SELECT` on the project tables and `USAGE` on their schema.
 
-## Tests and independent checks
+### Running the tests
 
-```sh
-pytest -q
-python tools/check_original.py data/raw/panaf20k_test.csv
+The validation checks run against `data/sample/`, so they work without credentials or a network:
+
+```
+pytest
 ```
 
-With dependencies installed, both commands work without network access. For the second command first obtain the full original CSV. Pass data/sample/panaf20k_test.csv to check the smaller committed sample instead. To audit a published database, install requirements-report.txt and run `python tools/release_evidence.py`; it checks all six full tables, keys, the release fingerprint and example queries, measures five warm queries and generates a static plot. The database must be reachable for that live audit. Optional browser checks require Playwright and Chromium; see the audit guide.
+The 26 tests cover four families. Pandera checks types and ranges. The pipeline must reject a changed flag list, an unknown flag value, a duplicate frame, and a GBIF reply whose name or rank changed. Known records copied by hand from the source files must come out unchanged, and the number of video-label rows must equal the number of `True` cells in the CSV. Finally, `tests/test_dashboard_queries.py` runs the dashboard's own SQL on the sample through DuckDB and compares every answer with counts taken straight from the files.
 
-## Database and limitations
+Independent checks for the full release are in `tools/`. `python tools/check_original.py data/raw/panaf20k_test.csv` recomputes the headline numbers from the original CSV with DuckDB. `tools/release_evidence.py` compares the published database with the source files. The [review guide](REVIEW.md) explains these and a browser test.
 
-[Field dictionary and ER diagram](https://y-yiqing.github.io/ds6600-wildlife-atlas/). Whole-video co-labels provide no timestamps, animal identity or causal evidence. An animal in many consecutive frames creates many records. Distinct videos are counted within source. Neither selected frame files nor the benchmark test split estimate wild population behavior. Mixed no_behaviour labels are preserved and can be filtered. No raw video or precise camera coordinates are redistributed.
+## Repository layout
 
-## Use of generative AI and rights
+```
+data/raw/            downloaded source files (not committed, see below)
+data/processed/      unused: transform.py hands its tables straight to load.py
+data/sample/         small committed sample the tests and the Docker demo run against
+src/                 pipeline code and the Dash app
+tests/               validation checks and unit tests
+tools/               selection manifests, independent checks and the documentation builder
+docs/                database documentation published with GitHub Pages
+audit/               frozen input digests and saved results of the release checks
+.github/workflows/   tests on every push, and the manual full rebuild
+.env.example         every variable this project needs, with placeholder values
+```
 
-See AI_USE.md for the technical assistance record. Code provenance and licenses for the source annotations are listed separately. No new license is asserted on third-party materials.
+**`data/raw/` is not committed.** The full inputs are only needed to rebuild the release, and both dataset licenses are noncommercial. `python -m src.extract` downloads the files from the URLs in [Data sources](#data-sources) and checks them against the SHA-256 digests in `audit/input-checksums.json`.
 
-Every AI-assisted implementation commit carries an Assisted-by trailer.
+## Limitations
 
-The frozen rebuild uses the seven GBIF API snapshots shipped in data/sample/gbif and verifies all raw input hashes. To inspect current upstream taxonomy separately, call src.extract.pull with a fresh directory and live_taxonomy=True. Do not substitute a live result into the frozen edition without reviewing its name, rank and key.
+- A whole-video tag says that a behavior happened somewhere in the video. It gives no time, no animal identity and no cause. Two tags in the same video do not mean the same animal did both.
+- One animal visible for many frames produces many rows, so row counts on the frame tab measure annotation effort as much as behavior.
+- The 15 MammAlps and 12 PanAf500 files were chosen for coverage, and the PanAf20K split is a benchmark test set. None of the counts estimate how often animals behave this way in the wild.
+- The "times as common" comparisons are descriptive. They carry no confidence interval, and pairs with fewer than five videos are greyed out rather than tested.
+- Nine PanAf20K videos are tagged *no behaviour* together with another behavior, which is probably a labelling slip. They are kept and can be excluded.
+- Five animal labels are resolved only to genus, so the database cannot say which species of fox, hare, roe deer, chimpanzee or gorilla was filmed.
+- PanAf500 and PanAf20K videos are not linked to each other.
+- The GBIF replies are frozen. A later change in GBIF's taxonomy is not picked up without review.
+- No video, image or precise camera location is redistributed.
 
-[Session-by-session course mapping (中文)](COURSE_MAP.md) · [full filter check results](audit/filter-matrix.json) · [transaction and rollback check](audit/reload.json)
+## Use of generative AI
+
+OpenAI Codex and Anthropic Claude assisted with the code, the dashboard text, the database documentation and this README. The [AI assistance record](AI_USE.md) lists what each tool did. Every AI-assisted commit carries an `Assisted-by:` trailer. The final report is written by the author.
+
+## License
+
+The code in this repository is unlicensed. The annotation data belongs to its original sources and is used under the licenses listed in [Data sources](#data-sources), all of which restrict use to noncommercial purposes. This project asserts no new license on third-party material.

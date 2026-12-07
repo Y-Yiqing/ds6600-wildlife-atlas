@@ -1,65 +1,65 @@
 Table videos {
-  source_id text [not null, note: 'Annotation collection. IDs are unique only within a collection.']
-  video_id text [not null, note: 'Verbatim source video identifier.']
-  grain text [not null, note: 'frame indicates time-localized animal annotations; video indicates clip-level labels.']
-  num_frames integer [note: 'Total video frames when given by the source. Null means unavailable.']
-  fps double [note: 'Source-reported frames per second. Null prevents conversion to seconds.']
-  duration_s double [note: 'Clip length in seconds when supplied.']
-  source_url text [not null, note: 'Public source file or archive URL. For archives locate the member using the video ID.']
+  source_id varchar [not null, note: 'Annotation collection. IDs are unique only within a collection.']
+  video_id varchar [not null, note: 'Verbatim source video identifier.']
+  grain varchar [not null, note: 'frame indicates time-localized animal annotations; video indicates clip-level labels.']
+  num_frames int [note: 'Total video frames when given by the source. Null means unavailable.']
+  fps float [note: 'Source-reported frames per second. Null prevents conversion to seconds.']
+  duration_s float [note: 'Clip length in seconds when supplied.']
+  source_url varchar [not null, note: 'Public source file or archive URL. For archives locate the member using the video ID.']
   quality_flag boolean [not null, note: 'True when no_behaviour and another whole-video label are both positive.']
   indexes {
     (source_id, video_id) [pk]
   }
 }
 Table taxa {
-  taxon_key bigint [pk, not null, note: 'GBIF usage key returned by the species matcher.']
-  scientific_name text [not null, note: 'Accepted canonical name returned for the query.']
-  matched_rank text [not null, note: 'Taxonomic rank at which this project resolves the label.']
+  taxon_key int [pk, not null, note: 'GBIF usage key returned by the species matcher.']
+  scientific_name varchar [not null, note: 'Accepted canonical name returned for the query.']
+  matched_rank varchar [not null, note: 'Taxonomic rank at which this project resolves the label.']
 }
 Table taxon_map {
-  source_id text [not null, note: 'Collection that supplied this animal label.']
-  animal_label text [not null, note: 'Original animal name in the annotation.']
-  taxon_key bigint [not null, note: 'Reviewed GBIF identity. A genus-level ID does not identify a species.']
-  query_name text [not null, note: 'Name deliberately submitted for resolution.']
-  match_url text [not null, note: 'Reproducible request to the GBIF matching API.']
+  source_id varchar [not null, note: 'Collection that supplied this animal label.']
+  animal_label varchar [not null, note: 'Original animal name in the annotation.']
+  taxon_key int [not null, note: 'Reviewed GBIF identity. A genus-level ID does not identify a species.']
+  query_name varchar [not null, note: 'Name deliberately submitted for resolution.']
+  match_url varchar [not null, note: 'Reproducible request to the GBIF matching API.']
   indexes {
     (source_id, animal_label) [pk]
   }
 }
 Table observations {
-  source_id text [not null, note: 'Frame-level annotation collection.']
-  video_id text [not null, note: 'Source video containing this frame.']
-  frame_id integer [not null, note: 'Frame index in original numbering. MammAlps starts at zero, PanAf500 samples start at one.']
-  animal_id integer [not null, note: 'Track ID within the video; never a cross-video individual.']
-  animal_label text [not null, note: 'Source animal label before taxonomic matching.']
-  action text [not null, note: 'MammAlps primary action or PanAf500 behaviour, with original spelling.']
-  activity text [note: 'Higher-level activity in MammAlps. Null indicates the field is not supplied.']
-  action2 text [note: 'Original secondary action in MammAlps. Literal none is a source value.']
-  bbox text [not null, note: 'Original bounding box [x1,y1,x2,y2] in image pixels.']
+  source_id varchar [not null, note: 'Frame-level annotation collection.']
+  video_id varchar [not null, note: 'Source video containing this frame.']
+  frame_id int [not null, note: 'Frame index in original numbering. MammAlps starts at zero, PanAf500 samples start at one.']
+  animal_id int [not null, note: 'Track ID within the video; never a cross-video individual.']
+  animal_label varchar [not null, note: 'Source animal label before taxonomic matching.']
+  action varchar [not null, note: 'MammAlps primary action or PanAf500 behaviour, with original spelling.']
+  activity varchar [note: 'Higher-level activity in MammAlps. Null indicates the field is not supplied.']
+  action2 varchar [note: 'Original secondary action in MammAlps. Literal none is a source value.']
+  bbox varchar [not null, note: 'Original bounding box [x1,y1,x2,y2] in image pixels.']
   indexes {
     (source_id, video_id, frame_id, animal_id) [pk]
   }
 }
 Table behavior_labels {
-  source_id text [not null, note: 'Collection owning this label vocabulary.']
-  label text [not null, note: 'Original CSV flag name. no_behaviour is a status label.']
-  display_name text [not null, note: 'Human-readable rendering of the original spelling.']
+  source_id varchar [not null, note: 'Collection owning this label vocabulary.']
+  label varchar [not null, note: 'Original CSV flag name. no_behaviour is a status label.']
+  display_name varchar [not null, note: 'Human-readable rendering of the original spelling.']
   indexes {
     (source_id, label) [pk]
   }
 }
 Table video_labels {
-  source_id text [not null, note: 'Collection with clip-level annotations.']
-  video_id text [not null, note: 'Clip with this positive annotation.']
-  label text [not null, note: 'Positive source label. Within this edition a missing pair means false only for one of the 18 supplied indicators on an included PanAf20K clip.']
+  source_id varchar [not null, note: 'Collection with clip-level annotations.']
+  video_id varchar [not null, note: 'Clip with this positive annotation.']
+  label varchar [not null, note: 'Positive source label. Within this edition a missing pair means false only for one of the 18 supplied indicators on an included PanAf20K clip.']
   indexes {
     (source_id, video_id, label) [pk]
   }
 }
 Table release_manifest {
-  release_key text [pk, not null, note: 'Identifier of the loader edition.']
-  input_sha256 text [not null, note: 'SHA-256 over sorted source paths and raw content digests.']
-  loaded_at timestamptz [not null, note: 'UTC-aware database time of the last successful content replacement.']
+  release_key varchar [pk, not null, note: 'Identifier of the loader edition.']
+  input_sha256 varchar [not null, note: 'SHA-256 over sorted source paths and raw content digests.']
+  loaded_at datetime [not null, note: 'UTC-aware database time of the last successful content replacement.']
 }
 Ref: taxon_map.taxon_key > taxa.taxon_key
 Ref: observations.(source_id, video_id) > videos.(source_id, video_id)

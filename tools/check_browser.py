@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     page.on("pageerror", lambda x: errors.append(str(x)))
     page.goto(args.url, wait_until="domcontentloaded", timeout=120000)
     expect(page.get_by_role("heading", name="Wildlife Behavior Atlas")).to_be_visible()
-    expect(page.locator("#clip-count")).to_contain_text("clips tagged")
+    expect(page.locator("#clip-count")).to_contain_text("videos tagged")
 
     def choose(box, option):
         scope = page.locator("#" + box)
@@ -38,12 +38,22 @@ with sync_playwright() as pw:
     page.locator("#quality input").check()
     if not args.sample:
         expect(page.locator("#clip-count")).to_contain_text("219 of 231")
+    # Clicking a heatmap square must load that pair into both menus.
+    # The top-left square pairs a behavior with itself, so click the second square of the first row.
+    grid_area = page.locator("#pair-map .nsewdrag").first
+    box = grid_area.bounding_box()
+    n = page.locator("#pair-map .ytick").count()
+    grid_area.click(position={"x": 1.5 * box["width"] / n, "y": 0.5 * box["height"] / n})
+    row = page.locator("#pair-map .ytick text").last.text_content()  # y ticks are listed bottom to top
+    column = page.locator("#pair-map .xtick text").nth(1).text_content()
+    expect(page.locator("#tag-a .Select-value-label")).to_have_text(row)
+    expect(page.locator("#tag-b .Select-value-label")).to_have_text(column)
     if args.screens:
         args.screens.mkdir(exist_ok=True, parents=True)
         page.screenshot(path=args.screens / "clip-dashboard.png", full_page=True)
-    page.get_by_text("Frame evidence", exact=True).click()
+    page.get_by_text("Animals, frame by frame", exact=True).click()
     expect(page.locator("#frame-count")).to_contain_text("483" if args.sample else "3,056")
-    expect(page.locator("#frame-detail")).to_contain_text("Reviewed classification")
+    expect(page.locator("#frame-detail")).to_contain_text("checked with GBIF")
     choose("src", "panaf500")
     choose("animal", "gorilla")
     expect(page.locator("#frame-detail")).to_contain_text("Gorilla (genus)")
@@ -51,15 +61,15 @@ with sync_playwright() as pw:
     expect(page.locator("#frame-count")).to_contain_text("0 matching")
     expect(page.locator("#frame-detail")).to_contain_text("No matching video")
     choose("animal", "All animals")
-    choose("src", "Both collections")
-    expect(page.locator("#frame-detail")).to_contain_text("Reviewed classification")
+    choose("src", "Both datasets")
+    expect(page.locator("#frame-detail")).to_contain_text("checked with GBIF")
     if args.screens:
         page.screenshot(path=args.screens / "frame-dashboard.png", full_page=True)
-    page.get_by_text("Sources & quality", exact=True).click()
+    page.get_by_text("Where the data comes from", exact=True).click()
     expect(page.get_by_text("What each source can tell you")).to_be_visible()
     page.set_viewport_size({"width": 390, "height": 844})
-    page.get_by_text("Whole-video labels", exact=True).click()
-    expect(page.locator("#clip-count")).to_contain_text("clips tagged")
+    page.get_by_text("Behaviors seen together", exact=True).click()
+    expect(page.locator("#clip-count")).to_contain_text("videos tagged")
     assert page.evaluate(
         "document.documentElement.scrollWidth <= innerWidth + 2"
     ), "Mobile overflow"
@@ -70,6 +80,7 @@ with sync_playwright() as pw:
                 "url": args.url,
                 "clip_query": True,
                 "quality_filter": True,
+                "heatmap_click": True,
                 "pagination": not args.sample,
                 "frame_lookup": True,
                 "absent_combination": True,
