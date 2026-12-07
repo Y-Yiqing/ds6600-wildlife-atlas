@@ -21,7 +21,11 @@ import matplotlib.pyplot as plt
 def run():
     t = transform()
     raw = q.clip_summary
-    check_csv = check(RAW / "panaf20k_test.csv")
+    per_split = [check(f) for f in sorted(RAW.glob("panaf20k_*.csv"))]
+    check_csv = {
+        k: sum(c[k] for c in per_split)
+        for k in ("both_videos", "tool_use_videos", "both_excluding_flagged", "tool_use_excluding_flagged")
+    }
     inspected = inspect(q.reader())
     counts = {}
     for n, meta in TABLES.items():
@@ -115,7 +119,7 @@ def run():
     ax.set_xlim(0, 115)
     ax.set_xticks([0, 25, 50, 75, 100])
     ax.set_xlabel("Videos also tagged feeding (%)")
-    ax.set_title("Feeding labels in the PanAf20K test split", loc="left", fontweight="bold")
+    ax.set_title("Feeding labels in all three PanAf20K splits", loc="left", fontweight="bold")
     for bar, a, b in zip(bars, nums, den):
         ax.text(
             bar.get_width() + 1, bar.get_y() + bar.get_height() / 2, f"{100*a/b:.1f}%", va="center"
@@ -124,12 +128,18 @@ def run():
     fig.savefig(ROOT / "docs/feeding-coverage.png", dpi=160)
     plt.close(fig)
     lines = "".join(
-        "<tr><td>" + escape(k) + "</td><td>" + str(v) + "</td></tr>" for k, v in counts.items()
+        "<tr><td>" + escape(k) + "</td><td>" + f"{v:,}" + "</td></tr>" for k, v in counts.items()
     )
+    pct = lambda a, b: f"{100 * a / b:.1f}"
+    flagged = int(m.total - clean.total)
+    inv = {r.source_id: int(r.videos) for r in q.inventory().itertuples()}
     (ROOT / "docs/release.html").write_text(
-        """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Release evidence</title><style>body{max-width:850px;margin:2rem auto;padding:0 1rem;font:16px/1.55 system-ui;color:#1d3830}a{color:#145749}td,th{text-align:left;padding:.25em 1em .25em 0}img{max-width:100%}h1,h2{font-family:Georgia,serif}</style><a href="index.html">Database guide</a><h1>Annotation release</h1><img src="feeding-coverage.png" alt="Feeding is tagged in 94.8 percent of tool-use tagged clips and 36.0 percent of clips without a tool-use tag."><p>PanAf20K test split. With tool use: 220 of 232 clips also tagged feeding. Without tool use: 1,048 of 2,911. Each clip counts once. These tags indicate co-occurrence within a video. They do not resolve individual actors or event times.</p><p>9 of 3,143 clips contain no_behaviour alongside another label. Keeping those clips gives 220/232; excluding them gives 219/231.</p><h2>Row counts</h2><table><tr><th>Table</th><th>Rows</th></tr>"""
+        """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Release evidence</title><style>body{max-width:850px;margin:2rem auto;padding:0 1rem;font:16px/1.55 system-ui;color:#1d3830}a{color:#145749}td,th{text-align:left;padding:.25em 1em .25em 0}img{max-width:100%}h1,h2{font-family:Georgia,serif}</style><a href="index.html">Database guide</a><h1>Annotation release</h1>"""
+        + f"""<img src="feeding-coverage.png" alt="Feeding is tagged in {pct(m.both, m.first_n)} percent of tool-use tagged clips and {pct(m.b_without_a, m.total - m.first_n)} percent of clips without a tool-use tag.">"""
+        + f"""<p>All three PanAf20K splits. With tool use: {int(m.both):,} of {int(m.first_n):,} clips also tagged feeding. Without tool use: {int(m.b_without_a):,} of {int(m.total - m.first_n):,}. Each clip counts once. These tags indicate co-occurrence within a video. They do not resolve individual actors or event times.</p>"""
+        + f"""<p>{flagged:,} of {int(m.total):,} clips contain no_behaviour alongside another label. Keeping those clips gives {int(m.both):,}/{int(m.first_n):,}; excluding them gives {int(clean.both):,}/{int(clean.first_n):,}.</p><h2>Row counts</h2><table><tr><th>Table</th><th>Rows</th></tr>"""
         + lines
-        + """</table><p>15 MammAlps videos and 12 PanAf500 clips contribute frame records. Collection-qualified IDs are not treated as cross-source identities. The MammAlps selection favors taxon coverage. These numbers describe annotations, not animal populations.</p><a href="sources.html">Data credits and limitations</a></html>"""
+        + f"""</table><p>{inv.get("mammalps", 0):,} MammAlps videos and {inv.get("panaf500", 0):,} PanAf500 clips contribute frame records, the complete published annotation sets. Collection-qualified IDs are not treated as cross-source identities. These numbers describe annotations, not animal populations.</p><a href="sources.html">Data credits and limitations</a></html>"""
     )
     print(json.dumps(payload))
 

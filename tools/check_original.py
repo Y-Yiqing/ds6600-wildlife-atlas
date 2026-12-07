@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["duckdb==1.4.3"]
 # ///
-"""Read-only feasibility check. Run: uv run panaf_feasibility.py [path/to/test.csv]"""
+"""Read-only recount of the PanAf20K label CSVs. Run: uv run tools/check_original.py [path/to/split.csv ...]"""
 import ast
 import csv
 import hashlib
@@ -80,7 +80,7 @@ def check(path):
     )
     assert summary[:2] == (observed["both"], len(flagged))
     return dict(
-        split="test",
+        split=path.stem.removeprefix("panaf20k_"),
         sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
         duckdb_version=duckdb.__version__,
         video_rows=results[0],
@@ -98,5 +98,6 @@ def check(path):
 
 
 if __name__ == "__main__":
-    default = Path(__file__).resolve().parents[1] / "data" / "raw" / "panaf20k_test.csv"
-    print(json.dumps(check(Path(sys.argv[1]) if len(sys.argv) > 1 else default), indent=2))
+    raw = Path(__file__).resolve().parents[1] / "data" / "raw"
+    paths = [Path(a) for a in sys.argv[1:]] or sorted(raw.glob("panaf20k_*.csv"))
+    print(json.dumps([check(p) for p in paths], indent=2))

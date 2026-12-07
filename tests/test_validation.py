@@ -20,8 +20,12 @@ frame_schema = DataFrameSchema(
         "animal_id": Column(int, Check.ge(0)),
         "animal_label": Column(str),
         "action": Column(str),
+        "video_id": Column(str),
+        "activity": Column(str, nullable=True),
+        "action2": Column(str, nullable=True),
+        "bbox": Column(str, Check.str_matches(r"^\[[^,]+,[^,]+,[^,]+,[^,]+\]$")),
     },
-    strict=False,
+    strict=True,  # template CHECK 1: an unexpected or missing column fails
     coerce=True,
 )
 

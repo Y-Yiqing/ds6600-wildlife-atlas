@@ -1,19 +1,19 @@
 # How to review Wildlife Behavior Atlas
 
-Open the [dashboard](https://ds6600-wildlife-atlas.onrender.com), the [field guide](https://y-yiqing.github.io/ds6600-wildlife-atlas/), and this repository in a private window. All three are public. A sleeping free Render instance can take roughly a minute to wake. The [health endpoint](https://ds6600-wildlife-atlas.onrender.com/health) should return status `ok` and `source_videos` of 3170. These are source-qualified IDs.
+Open the [dashboard](https://ds6600-wildlife-atlas.onrender.com), the [field guide](https://y-yiqing.github.io/ds6600-wildlife-atlas/), and this repository in a private window. All three are public. A sleeping free Render instance can take roughly a minute to wake. The [health endpoint](https://ds6600-wildlife-atlas.onrender.com/health) should return status `ok` and `source_videos` of 18593. These are source-qualified IDs.
 
 ## Six visitor checks
 
 | Action | What to look for in the full release |
 |---|---|
-| Open **Behaviors seen together**. Leave tool use and feeding selected. | 220 of 232 videos (94.8%). Among the 2,911 videos without tool use, 1,048 are tagged feeding (36.0%), so feeding is 2.6 times as common with tool use. The two groups have different denominators. |
-| Move from results page 1 to 2, then tick the box that leaves out doubtful “no behaviour” videos. | The video IDs change on page 2. The box resets the page and gives 219 of 231, with 3,134 videos counted. The nine doubtful videos stay in the release. |
+| Open **Behaviors seen together**. Leave tool use and feeding selected. | 1,095 of 1,153 videos (95.0%). Among the 14,481 videos without tool use, 5,209 are tagged feeding (36.0%), so feeding is 2.6 times as common with tool use. Choosing *Test* under **Official split** gives 220 of 232. The two groups have different denominators. |
+| Move from results page 1 to 2, then tick the box that leaves out doubtful “no behaviour” videos. | The video IDs change on page 2. The box resets the page and gives 1,091 of 1,149, with 15,583 videos counted. The 51 doubtful videos stay in the release. |
 | Click any square of the heatmap that is not on the diagonal. | Both menus switch to that square's row and column, and the sentence, bar chart and table update. Hover shows the counts behind the colour. |
-| Open **Animals, frame by frame**, keep both datasets, all animals, walking. Then pick a video. | 13 matching videos and 3,056 animal-in-frame rows. The first eight rows show the original frame and animal numbers. The link opens the JSON or the archive. |
-| Choose PanAf500, gorilla, walking. Then change gorilla to red deer. | The first search shows a GBIF match at genus level (Gorilla). The second finds no video and says so. Reset to both datasets and all animals to recover. |
+| Open **Animals, frame by frame**, keep both datasets, all animals, walking. Then pick a video. | 1,124 matching videos and 251,409 animal-in-frame rows. The first eight rows show the original frame and animal numbers. The link opens the JSON or the archive. |
+| Choose PanAf500, gorilla, walking. Then open the animal menu. | The search shows a GBIF match at genus level (Gorilla). The animal and action menus list only what PanAf500 contains, so red deer is not offered. |
 | Open **Where the data comes from**, then the database guide. Repeat a search at phone width. | Each source says what one record describes. In the guide, find the compound observation key and an SQL example. Controls work without sideways scrolling at 390 px. |
 
-For a direct source spot check, select the MammAlps video S1_C1_E4_V0016 with walking. Locate its JSON in the archive. At frame 0, track 1 has species red_deer, primary action walking, and higher-level activity foraging. Compare with the first row of the table. For a second check, use [the complete source CSV](https://data.bris.ac.uk/datasets/1h73erszj3ckn2qjwm4sqmr2wt/PanAf20K/annotations/test.csv) and the independent [DuckDB/Python checker](tools/check_original.py).
+For a direct source spot check, select the MammAlps video S1_C1_E4_V0016 with walking. Locate its JSON in the archive. At frame 0, track 1 has species red_deer, primary action walking, and higher-level activity foraging. Compare with the first row of the table. For a second check, use [the source CSVs](https://data.bris.ac.uk/datasets/1h73erszj3ckn2qjwm4sqmr2wt/PanAf20K/annotations/) and the independent [DuckDB/Python checker](tools/check_original.py).
 
 ## Official scoring and where to check each item
 

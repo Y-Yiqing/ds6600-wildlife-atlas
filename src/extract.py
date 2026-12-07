@@ -14,8 +14,12 @@ RAW = ROOT / "data/raw"
 SAMPLE = ROOT / "data/sample"
 ARCHIVE = "https://zenodo.org/records/15588220/files/dense_annotations_v1.zip"
 BRIS = "https://data.bris.ac.uk/datasets/1h73erszj3ckn2qjwm4sqmr2wt/"
-CSV_URL = BRIS + "PanAf20K/annotations/test.csv"
-PAN = BRIS + "PanAf500/annotations/test/"
+# PanAf20K publishes one whole-video label CSV per official split.
+SPLITS = ("train", "val", "test")
+CSV_DIR = BRIS + "PanAf20K/annotations/"
+CSV_URL = CSV_DIR + "test.csv"
+# PanAf500 keeps one frame annotation JSON per video, in train/, validation/ and test/ folders.
+PAN = BRIS + "PanAf500/annotations/"
 MAM = "https://zenodo.org/records/15588220"
 MATCH = "https://api.gbif.org/v2/species/match"
 # Deliberately conservative for common-name-only labels.
@@ -71,6 +75,7 @@ def pull(raw=RAW, *, live_taxonomy=False):
             return r.content
 
     def cached(path, url):
+        path.parent.mkdir(parents=True, exist_ok=True)
         if not path.exists():
             data = read(url)
             tmp = path.with_suffix(path.suffix + ".part")
@@ -92,7 +97,8 @@ def pull(raw=RAW, *, live_taxonomy=False):
                 (raw / "mammalps" / Path(n).name).write_bytes(z.read(n))
     for n in json.loads((ROOT / "tools/panaf500-members.json").read_text()):
         cached(raw / "panaf500" / n, PAN + n)
-    cached(raw / "panaf20k_test.csv", CSV_URL)
+    for split in SPLITS:
+        cached(raw / f"panaf20k_{split}.csv", CSV_DIR + split + ".csv")
     for label, name in NAMES.items():
         dest = raw / "gbif" / (label + ".json")
         frozen = SAMPLE / "gbif" / (label + ".json")

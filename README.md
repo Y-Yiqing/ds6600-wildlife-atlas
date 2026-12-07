@@ -12,24 +12,24 @@ DS 6600 · University of Virginia · educational, noncommercial use. [Review gui
 
 Researchers who film wild animals with camera traps describe behavior at two different levels. Some datasets tag a whole video with every behavior that appears in it. Others draw a box around each animal in each frame and name its action. The two kinds of record answer different questions, and a reader can easily mix them up. This project keeps both kinds in one database without merging them, so each count states what one record means.
 
-A visitor can find out, for example, that 220 of the 232 PanAf20K test videos tagged *tool use* are also tagged *feeding* (94.8%), compared with 1,048 of the 2,911 videos without tool use (36.0%). A heatmap compares every pair of behaviors in the same way. A second tab lists the frames where a chosen animal performs a chosen action, with the original frame number and box, and links back to the source file. The release contains 15 MammAlps frame files, 12 PanAf500 frame files and all 3,143 videos in the PanAf20K **test** split.
+A visitor can find out, for example, that 1,095 of the 1,153 PanAf20K videos tagged *tool use* are also tagged *feeding* (95.0%), compared with 5,209 of the 14,481 videos without tool use (36.0%). A menu restricts this to one official split; the test split alone gives 220 of 232 (94.8%) against 1,048 of 2,911 (36.0%). A heatmap compares every pair of behaviors in the same way. A second tab lists the frames where a chosen animal performs a chosen action, with the original frame number and box, and links back to the source file. The release contains every published annotation file: 2,459 MammAlps frame files, 500 PanAf500 frame files and the 15,634 videos in the three PanAf20K label CSVs.
 
 ## Data sources
 
 | Source | What it provides | Access | License |
 |---|---|---|---|
-| [MammAlps v3](https://zenodo.org/records/15588220) | Frame-by-frame boxes, species, primary and secondary action, and broader activity for Alpine mammals. 15 annotation files are used. | Public ZIP on Zenodo, no key | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
-| [PanAf500](https://data.bris.ac.uk/data/dataset/1h73erszj3ckn2qjwm4sqmr2wt) | Frame-by-frame boxes and behaviour for chimpanzees and gorillas. 12 test JSON files are used. | Public HTTPS files at the University of Bristol, no key | [Non-Commercial Government Licence v2](https://www.nationalarchives.gov.uk/doc/non-commercial-government-licence/version/2/) |
-| [PanAf20K test split](https://data.bris.ac.uk/datasets/1h73erszj3ckn2qjwm4sqmr2wt/PanAf20K/annotations/test.csv) | 18 true/false behavior tags for each of the 3,143 test videos | Public CSV at the same deposit, no key | Non-Commercial Government Licence v2 |
+| [MammAlps v3](https://zenodo.org/records/15588220) | Frame-by-frame boxes, species, primary and secondary action, and broader activity for Alpine mammals. All 2,459 annotation files are used. | Public ZIP on Zenodo, no key | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
+| [PanAf500](https://data.bris.ac.uk/data/dataset/1h73erszj3ckn2qjwm4sqmr2wt) | Frame-by-frame boxes and behaviour for chimpanzees and gorillas. All 500 JSON files (train, validation and test folders) are used. | Public HTTPS files at the University of Bristol, no key | [Non-Commercial Government Licence v2](https://www.nationalarchives.gov.uk/doc/non-commercial-government-licence/version/2/) |
+| [PanAf20K labels](https://data.bris.ac.uk/datasets/1h73erszj3ckn2qjwm4sqmr2wt/PanAf20K/annotations/) | 18 true/false behavior tags for each of 15,634 videos, in train, val and test CSVs (10,943, 1,548 and 3,143 videos) | Public CSVs at the same deposit, no key | Non-Commercial Government Licence v2 |
 | [GBIF species match API](https://techdocs.gbif.org/en/openapi/v1/species) | Scientific name, rank and GBIF key for each animal label | Public REST API, no key | GBIF Backbone Taxonomy, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 How the sources relate. Every animal label in MammAlps and PanAf500 is linked to a GBIF taxon through the `taxon_map` table. PanAf500 and PanAf20K come from the same Pan African Programme, but their video IDs are not assumed to identify the same recording, so the two are not joined video by video.
 
 Notes for a future reader:
 
-- **MammAlps.** The annotations come as one ZIP archive. `src/extract.py` checks its SHA-256 digest before reading, so a changed edition stops the pipeline. The 15 files are listed in `tools/mammalps-members.json`. They were chosen from archive members ordered by the SHA-256 of their path, taking a file whenever it adds a species with fewer than three selected files, plus the classroom example file. The selection favors species coverage over representativeness.
-- **PanAf500.** The first 12 JSON filenames in lexical order in the test directory (`tools/panaf500-members.json`). Frame numbers start at 1, and the files give no frame rate.
-- **PanAf20K.** Each flag is the string `True` or `False`. The CSV also stores the same flags as a list in a `label` column, and the pipeline stops if the two disagree. Nine videos are tagged *no behaviour* together with another behavior. They are kept and flagged, and the dashboard can leave them out.
+- **MammAlps.** The annotations come as one ZIP archive. `src/extract.py` checks its SHA-256 digest before reading, so a changed edition stops the pipeline. All 2,459 members are listed in `tools/mammalps-members.json`. Red deer make up 97.6% of the 953,456 frame records, and 748 files contain no animal at all; they are kept as videos with no observations.
+- **PanAf500.** All 500 JSON files, 400 in the train folder, 25 in validation and 75 in test (`tools/panaf500-members.json`). The folder is stored as `videos.split`. Frame numbers start at 1, and the files give no frame rate.
+- **PanAf20K.** Each flag is the string `True` or `False`. Each CSV also stores the same flags as a list in a `label` column, and the pipeline stops if the two disagree. The CSV a video comes from is stored as `videos.split`. 51 videos are tagged *no behaviour* together with another behavior. They are kept and flagged, and the dashboard can leave them out.
 - **GBIF.** Matching sends the name with its family. Fox, hare, roe deer, chimpanzee and gorilla are deliberately resolved only to genus. The seven replies are frozen in `data/sample/gbif/`, and a changed name, rank or key stops the load for review. The pipeline makes seven GBIF calls in total.
 
 Full credits for each dataset and its authors are in [docs/sources.html](https://y-yiqing.github.io/ds6600-wildlife-atlas/sources.html).
@@ -37,7 +37,7 @@ Full credits for each dataset and its authors are in [docs/sources.html](https:/
 ## How the pipeline works
 
 ```
-src/extract.py     downloads the selected annotation files and GBIF replies to data/raw/ and checks their digests
+src/extract.py     downloads every annotation file and the GBIF replies to data/raw/ and checks their digests
 src/transform.py   parses the two JSON layouts and the CSV, checks every join, returns six tables
 src/model.py       one description of each table, used for the PostgreSQL DDL and the documentation
 src/load.py        writes the six tables to PostgreSQL in one transaction
@@ -96,7 +96,7 @@ python -m src.load
 gunicorn --bind 127.0.0.1:8066 src.app:server
 ```
 
-`python flow.py` runs the first two steps as a Prefect flow instead; install `requirements-pipeline.txt` first. The download time depends on the network. With the files cached, the load to Neon took about eight seconds from the original workstation. After loading, give the app's role `SELECT` on the project tables and `USAGE` on their schema.
+`python flow.py` runs the first two steps as a Prefect flow instead; install `requirements-pipeline.txt` first. The download time depends on the network. With the files cached, the full load to Neon took about two and a half minutes (141 seconds) from the original workstation. After loading, give the app's role `SELECT` on the project tables and `USAGE` on their schema.
 
 ### Running the tests
 
@@ -108,7 +108,7 @@ pytest
 
 The 26 tests cover four families. Pandera checks types and ranges. The pipeline must reject a changed flag list, an unknown flag value, a duplicate frame, and a GBIF reply whose name or rank changed. Known records copied by hand from the source files must come out unchanged, and the number of video-label rows must equal the number of `True` cells in the CSV. Finally, `tests/test_dashboard_queries.py` runs the dashboard's own SQL on the sample through DuckDB and compares every answer with counts taken straight from the files.
 
-Independent checks for the full release are in `tools/`. `python tools/check_original.py data/raw/panaf20k_test.csv` recomputes the headline numbers from the original CSV with DuckDB. `tools/release_evidence.py` compares the published database with the source files. The [review guide](REVIEW.md) explains these and a browser test.
+Independent checks for the full release are in `tools/`. `python tools/check_original.py` recomputes the headline numbers from each original CSV with DuckDB. `tools/release_evidence.py` compares the published database with the source files. The [review guide](REVIEW.md) explains these and a browser test.
 
 ## Repository layout
 
@@ -131,9 +131,9 @@ audit/               frozen input digests and saved results of the release check
 
 - A whole-video tag says that a behavior happened somewhere in the video. It gives no time, no animal identity and no cause. Two tags in the same video do not mean the same animal did both.
 - One animal visible for many frames produces many rows, so row counts on the frame tab measure annotation effort as much as behavior.
-- The 15 MammAlps and 12 PanAf500 files were chosen for coverage, and the PanAf20K split is a benchmark test set. None of the counts estimate how often animals behave this way in the wild.
+- Where a camera stands decides what it films, and red deer fill 97.6% of the MammAlps rows. None of the counts estimate how often animals behave this way in the wild.
 - The "times as common" comparisons are descriptive. They carry no confidence interval, and pairs with fewer than five videos are greyed out rather than tested.
-- Nine PanAf20K videos are tagged *no behaviour* together with another behavior, which is probably a labelling slip. They are kept and can be excluded.
+- 51 PanAf20K videos are tagged *no behaviour* together with another behavior, which is probably a labelling slip. They are kept and can be excluded.
 - Five animal labels are resolved only to genus, so the database cannot say which species of fox, hare, roe deer, chimpanzee or gorilla was filmed.
 - PanAf500 and PanAf20K videos are not linked to each other.
 - The GBIF replies are frozen. A later change in GBIF's taxonomy is not picked up without review.

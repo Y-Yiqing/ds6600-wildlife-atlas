@@ -8,7 +8,7 @@ import dash_bootstrap_components as dbc
 import plotly.express as px
 from flask import jsonify
 from . import queries as q
-from .extract import MAM, PAN, CSV_URL
+from .extract import MAM, CSV_DIR
 
 # Add a custom style sheet to control how the dashboard looks
 # (Kropko, contrans2026/app_render_example.py lines 44-49; same pattern, a lighter Bootswatch theme).
@@ -23,6 +23,7 @@ ALL = "all"
 SOURCES = {"mammalps": "MammAlps (Swiss Alps wildlife)", "panaf500": "PanAf500 (African apes)"}
 NAMES = {"mammalps": "MammAlps", "panaf20k": "PanAf20K", "panaf500": "PanAf500"}
 GRAIN = {"frame": "One animal in one video frame", "video": "One whole video"}
+SPLIT_NAMES = {"train": "Training", "val": "Validation", "test": "Test"}
 
 
 def nice(label):
@@ -69,30 +70,57 @@ def grid(df, labels=None):
     display = display.fillna("—").astype(str)
     display.columns = [labels.get(k, nice(k)) for k in display.columns]
     # Kropko, contrans2026/app_render_example.py line 127 (fixed link in TEACHING_CODE.md).
-    return dbc.Table.from_dataframe(display, striped=True, bordered=True, hover=True, responsive=True)
+    return dbc.Table.from_dataframe(
+        display, striped=True, bordered=True, hover=True, responsive=True, size="sm", className="small"
+    )
+
+
+ACCENT = "#2c7a6b"  # one accent color for every chart
+MUTED = "#b8c4bf"  # the comparison group
+
+
+def note(text):
+    """A short grey line for caveats, so the main sentence stays easy to find."""
+    return html.P(text, className="text-muted small mb-2")
+
+
+def controls(children):
+    """Menus sit on a light panel, so readers can tell what they change from what they read."""
+    return html.Div(children, className="bg-light rounded-3 px-3 pt-3 pb-1 mb-3")
 
 
 def guide():
-    return dbc.Alert(
-        [
-            html.H2("How to use this page in 3 steps", className="h5"),
-            html.Ol(
-                [
-                    html.Li(
-                        "Pick a tab. The first asks whether two behaviors are tagged in the same video. "
-                        "The second shows which animal did what in which frame."
-                    ),
-                    html.Li("Change the menus. Every number, chart and table on that tab updates at once."),
-                    html.Li(
-                        "Read the large sentence for the answer. The table below it lists the original "
-                        "video IDs, so you can find each one in the source file."
-                    ),
-                ],
-                className="mb-0",
-            ),
+    steps = ["Pick a tab", "Change a menu", "Read the bold answer"]
+    return html.Div(
+        [html.Span("How to use", className="fw-semibold me-3")]
+        + [
+            html.Span(
+                [html.Span(str(i + 1), className="badge rounded-pill bg-primary me-1"), s],
+                className="me-4 text-nowrap",
+            )
+            for i, s in enumerate(steps)
         ],
-        color="light",
         className="my-3",
+    )
+
+
+def swatch(color, text):
+    return html.Span(
+        [
+            html.Span(
+                style={
+                    "display": "inline-block",
+                    "width": "0.9em",
+                    "height": "0.9em",
+                    "background": color,
+                    "borderRadius": "2px",
+                    "verticalAlign": "-0.1em",
+                },
+                className="me-1",
+            ),
+            text,
+        ],
+        className="me-4 text-nowrap",
     )
 
 
@@ -105,8 +133,9 @@ def make_layout():
     ).animal_label
     actions = q.read("SELECT DISTINCT action FROM observations ORDER BY action").action
     about = inv.assign(
-        source_id=inv.source_id.map(lambda s: SOURCES.get(s, "PanAf20K test split (African apes)")),
+        source_id=inv.source_id.map(lambda s: SOURCES.get(s, "PanAf20K (African apes)")),
         grain=inv.grain.map(GRAIN),
+        videos=inv.videos.map(lambda n: f"{int(n):,}"),
     )
     return dbc.Container(
         [
@@ -115,14 +144,12 @@ def make_layout():
                     html.Div("DS 6600 · Field annotations", className="text-uppercase small fw-semibold mt-4"),
                     html.H1("Wildlife Behavior Atlas", className="display-5"),
                     html.P(
-                        "Researchers watched camera-trap videos of wild animals and wrote down what each animal "
-                        "was doing. This page lets you search those notes.",
-                        className="lead",
+                        "Search what wild animals were doing in camera-trap videos.",
+                        className="lead mb-1",
                     ),
                     html.Small(
-                        "This release covers "
-                        + ", ".join(f"{n:,} {NAMES.get(s, s)} videos" for s, n in counts.items())
-                        + ".",
+                        "Labels written by the dataset researchers · "
+                        + " · ".join(f"{n:,} {NAMES.get(s, s)} videos" for s, n in counts.items()),
                         className="text-muted",
                     ),
                 ]
@@ -139,67 +166,78 @@ def make_layout():
                             [
                                 html.H2("Do two behaviors show up in the same video?", className="h3 mt-4"),
                                 html.P(
-                                    "Every chimpanzee and gorilla video in the PanAf20K test set was tagged with any "
-                                    "of 18 behaviors. Pick two tags to see how often they appear together. A shared "
-                                    "tag means both happened somewhere in the video. It does not say the same animal "
-                                    "did both, or that they happened at the same moment."
+                                    f"Each of the {counts.get('panaf20k', 0):,} ape videos is tagged with the "
+                                    f"behaviors seen in it, from a list of {len(tags)}.",
+                                    className="mb-1",
                                 ),
-                                dbc.Row(
+                                note("Same video does not mean same animal or same moment."),
+                                controls(
                                     [
-                                        field(
-                                            "1. Start with videos tagged…",
-                                            "tag-a",
-                                            opts(tags),
-                                            "tool_use",
-                                            6,
+                                        dbc.Row(
+                                            [
+                                                field(
+                                                    "1. Start with videos tagged",
+                                                    "tag-a",
+                                                    opts(tags),
+                                                    "tool_use",
+                                                ),
+                                                field(
+                                                    "2. Count how many are also tagged",
+                                                    "tag-b",
+                                                    opts(tags),
+                                                    "feeding",
+                                                ),
+                                                field(
+                                                    "Official split",
+                                                    "split",
+                                                    opts(q.splits(), "All splits", SPLIT_NAMES),
+                                                    ALL,
+                                                ),
+                                            ]
                                         ),
-                                        field(
-                                            "2. How many of them are also tagged…",
-                                            "tag-b",
-                                            opts(tags),
-                                            "feeding",
-                                            6,
+                                        dcc.Checklist(
+                                            id="quality",
+                                            options=[
+                                                {
+                                                    "label": " Hide videos tagged both “no behaviour” and another "
+                                                    "behavior (likely labelling slips)",
+                                                    "value": "exclude",
+                                                }
+                                            ],
+                                            value=[],
+                                            className="small mb-2",
                                         ),
                                     ]
                                 ),
-                                dcc.Checklist(
-                                    id="quality",
-                                    options=[
-                                        {
-                                            "label": " Leave out videos tagged both “no behaviour” and another behavior "
-                                            "(a likely labelling slip)",
-                                            "value": "exclude",
-                                        }
-                                    ],
-                                    value=[],
-                                ),
-                                html.P(id="clip-count", className="fs-4 fw-semibold mt-3 mb-1", role="status"),
+                                html.P(id="clip-count", className="fs-4 fw-semibold mb-1", role="status"),
                                 html.P(id="contrast"),
                                 dcc.Graph(
                                     id="clip-plot",
                                     config={"displayModeBar": False, "responsive": True},
                                 ),
-                                html.H3("Compare every pair of behaviors at once", className="h4 mt-4"),
+                                html.H3("All pairs at a glance", className="h4 mt-4"),
                                 html.P(
-                                    "Each square compares two behaviors the same way as the sentence above. Red means "
-                                    "the column behavior is more common in videos that have the row behavior than in "
-                                    "videos that do not. Blue means it is less common. Grey squares either pair a "
-                                    "behavior with itself or have fewer than five videos in the row, too few to judge. "
-                                    "“No behaviour” is left out because it means none of the others. Click a square to "
-                                    "load that pair into the two menus."
+                                    "Each square asks the same question for one pair. Click a square to load it above.",
+                                    className="mb-1",
+                                ),
+                                html.P(
+                                    [
+                                        swatch("#b2182b", "Column behavior more common with the row behavior"),
+                                        swatch("#2166ac", "Less common"),
+                                        swatch("#d9d9d9", "Too few videos to judge"),
+                                    ],
+                                    className="small",
                                 ),
                                 dcc.Graph(
                                     id="pair-map",
                                     config={"displayModeBar": False, "responsive": True},
                                 ),
-                                html.H3("Videos that have both tags", className="h4 mt-4"),
-                                html.P(
-                                    "Each row is one video with both tags. Use its ID to find it in the original CSV. "
-                                    "Twelve videos are shown at a time."
-                                ),
+                                note("“No behaviour” is left out, since it means none of the others happened."),
+                                html.H3("Videos with both tags", className="h4 mt-4"),
+                                note("12 per page. Look up each ID in the original CSV."),
                                 html.Div(id="clip-rows"),
-                                dbc.Row(field("Show results page", "page", [], 0, 3)),
-                                link("Original PanAf20K test CSV", CSV_URL),
+                                dbc.Row(field("Page", "page", [], 0, 3)),
+                                link("Original PanAf20K label CSVs", CSV_DIR),
                             ],
                             className="pb-4",
                         ),
@@ -210,51 +248,41 @@ def make_layout():
                         children=html.Section(
                             [
                                 html.H2("Which animal did what, in which frame?", className="h3 mt-4"),
-                                html.P(
-                                    "Here each row is one animal in one frame of a video, as boxed and labelled by the "
-                                    "dataset's annotators. Choose an animal and an action to find the videos that "
-                                    "contain them. A few seconds of video can give hundreds of rows, because the same "
-                                    "animal is labelled again in every frame."
+                                html.P("Each row is one animal in one video frame.", className="mb-1"),
+                                note("Annotators label every frame, so one short clip gives hundreds of rows."),
+                                controls(
+                                    dbc.Row(
+                                        [
+                                            field(
+                                                "Dataset",
+                                                "src",
+                                                opts(["mammalps", "panaf500"], "Both datasets", SOURCES),
+                                                ALL,
+                                            ),
+                                            field(
+                                                "Animal",
+                                                "animal",
+                                                opts(animals, "All animals"),
+                                                ALL,
+                                            ),
+                                            field(
+                                                "Action",
+                                                "action",
+                                                opts(actions, "Any action"),
+                                                "walking",
+                                            ),
+                                        ]
+                                    )
                                 ),
-                                dbc.Row(
-                                    [
-                                        field(
-                                            "Dataset",
-                                            "src",
-                                            opts(["mammalps", "panaf500"], "Both datasets", SOURCES),
-                                            ALL,
-                                        ),
-                                        field(
-                                            "Animal",
-                                            "animal",
-                                            opts(animals, "All animals"),
-                                            ALL,
-                                        ),
-                                        field(
-                                            "What it is doing",
-                                            "action",
-                                            opts(actions, "Any action"),
-                                            "walking",
-                                        ),
-                                    ]
-                                ),
-                                html.P(id="frame-count", className="fs-4 fw-semibold mb-1", role="status"),
-                                dbc.Row(field("Pick one matching video to inspect", "video", [], None, 8)),
-                                html.P(
-                                    "Each row below is one animal in one frame of this video. The same animal appears "
-                                    "in many rows. Frame and animal numbers are the ones in the original annotation "
-                                    "file. The box gives the animal's position in pixels."
-                                ),
+                                html.P(id="frame-count", className="fs-4 fw-semibold mb-2", role="status"),
+                                dbc.Row(field("Open one of these videos", "video", [], None, 8)),
                                 html.Div(id="frame-detail"),
-                                html.H3(
-                                    "In the Alps videos, what larger activity was this action part of?",
-                                    className="h4 mt-4",
-                                ),
+                                html.H3("Alps videos only: what was the animal doing overall?", className="h4 mt-4"),
                                 html.P(
-                                    "MammAlps annotators also recorded a broader activity, for example walking while "
-                                    "foraging. For the chosen action, this chart counts those activities across all "
-                                    "MammAlps videos. It follows only the “What it is doing” menu."
+                                    "MammAlps also records a broader activity, such as walking while foraging.",
+                                    className="mb-1",
                                 ),
+                                note("This chart follows the Action menu only."),
                                 dcc.Graph(
                                     id="context-plot",
                                     config={"displayModeBar": False, "responsive": True},
@@ -269,50 +297,58 @@ def make_layout():
                         children=html.Section(
                             [
                                 html.H2("What each source can tell you", className="h3 mt-4"),
-                                html.P(
-                                    "Each row below is one annotation collection. The middle column says whether one of "
-                                    "its records describes a whole video or one animal in one frame."
-                                ),
+                                note("One record is either a whole video or one animal in one frame."),
                                 grid(
                                     about,
                                     {
                                         "source_id": "Dataset",
-                                        "grain": "What one record describes",
+                                        "grain": "One record is",
                                         "videos": "Videos",
                                     },
                                 ),
-                                html.P(
+                                html.H3("The sources", className="h5 mt-4"),
+                                html.Ul(
                                     [
-                                        link("MammAlps v3", MAM),
-                                        " supplies frame-by-frame actions and broader activities for Alpine mammals. "
-                                        "This project uses a fixed list of its videos chosen to cover every species.",
-                                    ]
-                                ),
-                                html.P(
-                                    [
-                                        link(
-                                            "PanAf500 and PanAf20K",
-                                            "https://obrookes.github.io/panaf.github.io/",
+                                        html.Li(
+                                            [
+                                                link("MammAlps v3", MAM),
+                                                ": Alpine mammals, frame by frame, with a broader activity. "
+                                                f"All {counts.get('mammalps', 0):,} annotation files.",
+                                            ]
                                         ),
-                                        " come from the same African ape project. PanAf500 gives frame-by-frame boxes; "
-                                        "PanAf20K gives the whole-video tags of its full test split. The two are not "
-                                        "linked video by video here.",
-                                    ]
-                                ),
-                                html.P(
-                                    [
-                                        link(
-                                            "GBIF species matching",
-                                            "https://techdocs.gbif.org/en/openapi/v1/species",
+                                        html.Li(
+                                            [
+                                                link("PanAf500", "https://obrookes.github.io/panaf.github.io/"),
+                                                f": African apes, frame by frame, with boxes. All {counts.get('panaf500', 0):,} "
+                                                "files from its training, validation and test folders.",
+                                            ]
                                         ),
-                                        " checks each animal name against a scientific name. When the name only fits a "
-                                        "genus (for example Gorilla), it stays at genus level.",
+                                        html.Li(
+                                            [
+                                                link("PanAf20K", "https://obrookes.github.io/panaf.github.io/"),
+                                                ": the same ape project, whole-video tags for all three official splits. "
+                                                "Not linked to PanAf500 video by video here.",
+                                            ]
+                                        ),
+                                        html.Li(
+                                            [
+                                                link(
+                                                    "GBIF species matching",
+                                                    "https://techdocs.gbif.org/en/openapi/v1/species",
+                                                ),
+                                                ": turns each animal name into a scientific name. "
+                                                "If only the genus fits, as with Gorilla, it stays a genus.",
+                                            ]
+                                        ),
                                     ]
                                 ),
-                                html.P(
-                                    "Original tags are kept, including the doubtful “no behaviour” combinations. The counts "
-                                    "describe these annotated videos, not how often animals behave this way in the wild. "
-                                    "Videos and exact camera locations are not hosted here."
+                                html.H3("Keep in mind", className="h5 mt-4"),
+                                html.Ul(
+                                    [
+                                        html.Li("Counts describe these labelled videos, not wild animals in general."),
+                                        html.Li("Doubtful “no behaviour” tags are kept. The first tab can hide them."),
+                                        html.Li("No videos or exact camera locations are hosted here."),
+                                    ]
                                 ),
                                 link("Database dictionary, diagram and source credits", DOC),
                             ],
@@ -358,9 +394,10 @@ def times(n, d, n2, d2):
     Input("tag-a", "value"),
     Input("tag-b", "value"),
     Input("quality", "value"),
+    Input("split", "value"),
 )
-def clips(a, b, quality):
-    m = q.clip_summary(a, b, bool(quality))
+def clips(a, b, quality, split=ALL):
+    m = q.clip_summary(a, b, bool(quality), split)
     base = int(m.first_n)
     both = int(m.both)
     other = int(m.total) - base
@@ -373,10 +410,10 @@ def clips(a, b, quality):
     if a == b:
         ctx = "You picked the same behavior twice, so every video in the first group matches itself."
     elif rr is not None and rr >= 1:
-        ctx += f" So {B} is {rr:.1f} times as common in videos with {A} as in videos without it."
+        ctx += f" So {B} is {rr:.1f} times as common when {A} is tagged."
     elif rr is not None:
-        ctx += f" So {B} is less common in videos with {A}, at {rr:.2f} times the rate in videos without it."
-    ctx += f" Videos counted: {int(m.total):,}."
+        ctx += f" So {B} is less common when {A} is tagged, at {rr:.2f} times the rate."
+    ctx += f" Total: {int(m.total):,} videos."
     frame = pd.DataFrame(
         {
             "group": [f"With {A}", f"Without {A}"],
@@ -392,11 +429,17 @@ def clips(a, b, quality):
         text="counts",
         range_x=[0, 100],
         labels={"percent": f"Share also tagged {B} (%)", "group": ""},
-        color_discrete_sequence=["#2c7a6b"],
+        color="group",
+        color_discrete_sequence=[ACCENT, MUTED],
+        category_orders={"group": [f"With {A}", f"Without {A}"]},
         template="plotly_white",
     )
+    fig.update_traces(textposition="outside", cliponaxis=False)
     fig.update_layout(
-        height=230, margin=dict(l=10, r=28, t=10, b=40), yaxis={"autorange": "reversed"}
+        height=200,
+        bargap=0.35,
+        showlegend=False,
+        margin=dict(l=10, r=90, t=10, b=40),
     )
     return (
         phr,
@@ -407,9 +450,9 @@ def clips(a, b, quality):
     )
 
 
-@app.callback(Output("pair-map", "figure"), Input("quality", "value"))
-def pair_map(quality):
-    d = q.pair_counts(bool(quality))
+@app.callback(Output("pair-map", "figure"), Input("quality", "value"), Input("split", "value"))
+def pair_map(quality, split=ALL):
+    d = q.pair_counts(bool(quality), split)
     d = d[(d.first_tag != "no_behaviour") & (d.second_tag != "no_behaviour")]
     if d.empty:
         return px.imshow([[np.nan]], template="plotly_white")
@@ -489,12 +532,35 @@ def pick_pair(click):
     Input("tag-b", "value"),
     Input("quality", "value"),
     Input("page", "value"),
+    Input("split", "value"),
 )
-def clips_page(a, b, quality, page):
+def clips_page(a, b, quality, page, split=ALL):
     return grid(
-        q.clip_ids(a, b, bool(quality), page or 0),
+        q.clip_ids(a, b, bool(quality), page or 0, split),
         {"video_id": "Video ID in the source CSV", "quality_flag": "Also tagged “no behaviour”?"},
     )
+
+
+@app.callback(
+    Output("animal", "options"),
+    Output("animal", "value"),
+    Output("action", "options"),
+    Output("action", "value"),
+    Input("src", "value"),
+    Input("animal", "value"),
+    Input("action", "value"),
+)
+def menus(s, animal, action):
+    """Offer only animals and actions that the chosen dataset contains."""
+    m = q.menu_options(s)
+    animals = sorted(set(m.animal_label))
+    rows = m if animal == ALL else m[m.animal_label == animal]
+    actions = sorted(set(rows.action))
+    animal = animal if animal == ALL or animal in animals else ALL
+    if animal != ALL:
+        actions = sorted(set(m[m.animal_label == animal].action))
+    action = action if action == ALL or action in actions else ALL
+    return opts(animals, "All animals"), animal, opts(actions, "Any action"), action
 
 
 @app.callback(
@@ -540,9 +606,15 @@ def detail(v, animal, action):
         rows[c] = rows[c].map(nice, na_action="ignore")
     return [
         html.P(
-            "First 8 matching rows, in the original frame order. Scientific name checked with GBIF: "
-            + ", ".join(f"{r.scientific_name} ({r.matched_rank.lower()})" for r in tax.itertuples())
+            [
+                html.Span("Name checked with GBIF: ", className="text-muted"),
+                html.Strong(
+                    ", ".join(f"{r.scientific_name} ({r.matched_rank.lower()})" for r in tax.itertuples())
+                ),
+            ],
+            className="mb-1",
         ),
+        note("First 8 matching rows, in frame order. Numbers match the source file. Box = position in pixels."),
         grid(
             rows,
             {
@@ -559,7 +631,7 @@ def detail(v, animal, action):
             "Original annotation archive · find " + i + ".json"
             if s == "mammalps"
             else "Original frame annotation JSON",
-            MAM if s == "mammalps" else PAN + i + ".json",
+            MAM if s == "mammalps" else q.video_url(s, i),
         ),
     ]
 
@@ -568,20 +640,25 @@ def detail(v, animal, action):
 def context(a):
     d = q.contexts(a)
     d = d.assign(activity=d.activity.fillna("not recorded").map(nice))
+    d = d.sort_values("observations", ascending=False)
+    d = d.assign(text=[f"{o:,} rows · {v} video{'s' if v != 1 else ''}" for o, v in zip(d.observations, d.videos)])
     fig = px.bar(
         d,
-        x="activity",
-        y="observations",
-        hover_data=["videos"],
-        labels={
-            "activity": "Broader activity",
-            "observations": "Animal-in-frame rows",
-            "videos": "Different videos",
-        },
+        x="observations",
+        y="activity",
+        orientation="h",
+        text="text",
+        labels={"activity": "", "observations": "Animal-in-frame rows"},
         template="plotly_white",
-        color_discrete_sequence=["#9a6a1f"],
+        color_discrete_sequence=[ACCENT],
     )
-    fig.update_layout(height=285, margin=dict(l=20, r=15, t=18, b=45))
+    fig.update_traces(textposition="outside", cliponaxis=False, hoverinfo="skip", hovertemplate=None)
+    fig.update_layout(
+        height=110 + 48 * max(len(d), 1),
+        bargap=0.35,
+        margin=dict(l=10, r=110, t=10, b=40),
+        yaxis={"autorange": "reversed"},
+    )
     if d.empty:
         fig.add_annotation(
             text="No MammAlps rows for this action",

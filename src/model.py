@@ -21,6 +21,7 @@ fps|double precision|Source-reported frames per second. Null prevents conversion
 duration_s|double precision|Clip length in seconds when supplied.
 source_url|text NOT NULL|Public source file or archive URL. For archives locate the member using the video ID.
 quality_flag|boolean NOT NULL|True when no_behaviour and another whole-video label are both positive.
+split|text|Official train, val, validation or test split named by the source. Null for MammAlps, which publishes none.
 """
         ),
         ("source_id", "video_id"),

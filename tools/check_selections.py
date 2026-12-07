@@ -21,12 +21,14 @@ def main():
     if url.host not in {"localhost", "127.0.0.1", "::1"} or url.database != "wildlife_atlas_ds6600":
         raise SystemExit("Use the full local test database only")
     os.environ["NEON_DATABASE_URL_POOLED"] = url.render_as_string(hide_password=False)
-    with (RAW / "panaf20k_test.csv").open() as f:
-        rows = list(csv.DictReader(f))
+    rows = []
+    for split in ("train", "val", "test"):
+        with (RAW / f"panaf20k_{split}.csv").open() as f:
+            rows += [dict(r, split=split) for r in csv.DictReader(f)]
     frames = Counter()
     for src in ("mammalps", "panaf500"):
         mam = src == "mammalps"
-        for file in sorted((RAW / src).glob("*.json")):
+        for file in sorted((RAW / src).rglob("*.json")):
             obj = json.loads(file.read_text())
             for frame in obj["frames" if mam else "annotations"]:
                 for det in frame["detections"]:
@@ -37,11 +39,12 @@ def main():
     assert len(q.inventory()) == 3
     clip = 0
     pages = 0
-    for ex in [False, True]:
+    for ex, sp in [(False, "all"), (True, "all"), (False, "train"), (False, "val"), (False, "test")]:
         allowed = {
             r["video"]
             for r in rows
-            if not (
+            if (sp == "all" or r["split"] == sp)
+            and not (
                 ex
                 and r["no_behaviour"] == "True"
                 and any(r[t] == "True" for t in TAGS if t != "no_behaviour")
@@ -50,7 +53,7 @@ def main():
         subsets = {t: {r["video"] for r in rows if r[t] == "True"} & allowed for t in TAGS}
         for a in TAGS:
             for b in TAGS:
-                actual = q.clip_summary(a, b, ex)
+                actual = q.clip_summary(a, b, ex, sp)
                 A, B = subsets[a], subsets[b]
                 both = sorted(A & B)
                 assert (
@@ -60,8 +63,8 @@ def main():
                     actual.both,
                     actual.b_without_a,
                 ) == (len(allowed), len(A), len(B), len(both), len(B - A))
-                for page in range(max(1, (len(both) + 11) // 12)):
-                    ids = q.clip_ids(a, b, ex, page)
+                for page in range(max(1, (len(both) + 11) // 12) if sp == "all" else 1):
+                    ids = q.clip_ids(a, b, ex, page, sp)
                     assert ids.video_id.tolist() == both[page * 12 : page * 12 + 12]
                     pages += 1
                 clip += 1

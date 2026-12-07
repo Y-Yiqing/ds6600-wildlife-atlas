@@ -38,6 +38,16 @@ def load(raw=RAW, engine=None):
         tables = transform(raw)
         for n, t in TABLES.items():
             con.exec_driver_sql(table_sql(n, t))
+            # A database built by an earlier edition gains any newer nullable column, e.g. videos.split.
+            # Only alter when the column is missing: ALTER locks out readers until the load commits.
+            have = set(
+                con.scalars(
+                    text("SELECT column_name FROM information_schema.columns WHERE table_name=:n"), {"n": n}
+                )
+            )
+            for c, typ, _ in t.fields:
+                if c not in have and "NOT NULL" not in typ:
+                    con.exec_driver_sql(f"ALTER TABLE {n} ADD COLUMN {c} {typ}")
         for n in reversed(TABLES):
             con.exec_driver_sql("DELETE FROM " + n)
         for n, data in tables.items():
@@ -45,6 +55,7 @@ def load(raw=RAW, engine=None):
         for n in (
             "CREATE INDEX IF NOT EXISTS observations_action_idx ON observations(action,source_id,video_id)",
             "CREATE INDEX IF NOT EXISTS clip_label_idx ON video_labels(label,video_id)",
+            "CREATE INDEX IF NOT EXISTS observations_animal_idx ON observations(animal_label,source_id,video_id)",
         ):
             con.exec_driver_sql(n)
         con.execute(

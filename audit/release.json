@@ -1,66 +1,106 @@
 {
   "tables": {
-    "videos": 3170,
+    "videos": 18593,
     "taxa": 7,
     "taxon_map": 7,
-    "observations": 10782,
+    "observations": 1154886,
     "behavior_labels": 18,
-    "video_labels": 6561
+    "video_labels": 32759
   },
-  "raw_digest": "40042e2fe300ee2371b78156f10a65c75a77678a6ebaeba15049114851e859f2",
+  "raw_digest": "12f9690d5e9b518df34193dfbb376ad1e23e19d0e3dee1e68620a61aceefeb47",
   "inventory": [
     {
       "source_id": "mammalps",
       "grain": "frame",
-      "videos": 15
+      "videos": 2459
     },
     {
       "source_id": "panaf20k",
       "grain": "video",
-      "videos": 3143
+      "videos": 15634
     },
     {
       "source_id": "panaf500",
       "grain": "frame",
-      "videos": 12
+      "videos": 500
     }
   ],
   "clip_query": {
-    "total": 3143,
-    "first_n": 232,
-    "second_n": 1268,
-    "both": 220,
-    "b_without_a": 1048
+    "total": 15634,
+    "first_n": 1153,
+    "second_n": 6304,
+    "both": 1095,
+    "b_without_a": 5209
   },
   "mixed_excluded": {
-    "total": 3134,
-    "first_n": 231,
-    "second_n": 1265,
-    "both": 219,
-    "b_without_a": 1046
+    "total": 15583,
+    "first_n": 1149,
+    "second_n": 6287,
+    "both": 1091,
+    "b_without_a": 5196
   },
   "walking": {
-    "annotations": 3056,
-    "source_videos": 13,
+    "annotations": 251409,
+    "source_videos": 1124,
     "contexts": [
       {
         "activity": "foraging",
-        "observations": 1811,
-        "videos": 7
+        "observations": 153234,
+        "videos": 683
       },
       {
         "activity": "vigilance",
-        "observations": 72,
+        "observations": 31454,
+        "videos": 214
+      },
+      {
+        "activity": "unknown",
+        "observations": 1893,
+        "videos": 19
+      },
+      {
+        "activity": "courtship",
+        "observations": 1715,
+        "videos": 13
+      },
+      {
+        "activity": "marking",
+        "observations": 214,
+        "videos": 3
+      },
+      {
+        "activity": "camera_reaction",
+        "observations": 120,
+        "videos": 1
+      },
+      {
+        "activity": "chasing",
+        "observations": 96,
+        "videos": 1
+      },
+      {
+        "activity": "escaping",
+        "observations": 95,
+        "videos": 1
+      },
+      {
+        "activity": "playing",
+        "observations": 60,
+        "videos": 2
+      },
+      {
+        "activity": "grooming",
+        "observations": 13,
         "videos": 1
       }
     ]
   },
   "warm_query_ms": [
-    333.0,
-    275.2,
-    336.6,
-    276.4,
-    311.4
+    422.5,
+    396.2,
+    461.2,
+    466.6,
+    410.4
   ],
   "location": "local Python client to Neon, pooled read-only role",
   "schema_keys_and_full_tables_equal": true

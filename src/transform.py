@@ -4,7 +4,7 @@ from pathlib import Path
 import hashlib
 import json
 import pandas as pd
-from .extract import RAW, MAM, PAN, CSV_URL, NAMES, gbif_url
+from .extract import RAW, MAM, PAN, CSV_DIR, SPLITS, NAMES, gbif_url
 from .model import TABLES
 
 TAGS = "camera_reaction tool_use object_carrying bipedal feeding chimcarrying vocalisation climbing aggression travel sex piloerection social_interaction grooming display cross_species_interaction resting no_behaviour".split()
@@ -29,12 +29,15 @@ def transform(raw=RAW):
     taxa = {}
     for src in ["mammalps", "panaf500"]:
         mam = src == "mammalps"
-        for path in sorted((raw / src).glob("*.json")):
+        for path in sorted((raw / src).rglob("*.json"), key=lambda f: f.name):
             d = json.loads(path.read_text())
             info = d.get("info", {})
             vid = info["file_id"] if mam else d["video"]
             if vid != path.stem:
                 raise ValueError(f"Video filename mismatch: {path}")
+            # PanAf500 files sit in the official split folder. A file directly under panaf500/
+            # comes from the test folder, the layout of the committed sample.
+            split = None if mam else (path.parent.name if path.parent.name != "panaf500" else "test")
             videos.append(
                 [
                     src,
@@ -43,8 +46,9 @@ def transform(raw=RAW):
                     info.get("num_frames"),
                     info.get("fps"),
                     info.get("duration_s"),
-                    MAM if mam else PAN + path.name,
+                    MAM if mam else PAN + split + "/" + path.name,
                     False,
+                    split,
                 ]
             )
             for frame in d["frames" if mam else "annotations"]:
@@ -79,7 +83,16 @@ def transform(raw=RAW):
         taxa[k] = [k, name, u["rank"]]
         maps.append([src, animal, k, name, gbif_url(name)])
     # Week 8 reshape: read strings explicitly, verify redundant vector, then wide -> long.
-    df = pd.read_csv(raw / "panaf20k_test.csv", dtype=str, keep_default_na=False)
+    # One CSV per official split; the committed sample has only the test split.
+    parts = []
+    for split in SPLITS:
+        f = raw / f"panaf20k_{split}.csv"
+        if f.exists():
+            parts.append(pd.read_csv(f, dtype=str, keep_default_na=False).assign(split=split))
+    if not parts:
+        raise ValueError("No PanAf20K label CSV found")
+    df = pd.concat(parts, ignore_index=True)
+    split_of = df.pop("split")
     if (
         df.columns.tolist() != ["video", *TAGS, "label"]
         or not df.video.is_unique
@@ -93,8 +106,8 @@ def transform(raw=RAW):
     if yes.astype(int).values.tolist() != df.label.map(literal_eval).tolist():
         raise ValueError("Original label vector disagrees")
     suspect = yes.no_behaviour & yes.drop(columns="no_behaviour").any(axis=1)
-    for vid, flag in zip(df.video, suspect):
-        videos.append(["panaf20k", vid, "video", None, None, None, CSV_URL, bool(flag)])
+    for vid, flag, split in zip(df.video, suspect, split_of):
+        videos.append(["panaf20k", vid, "video", None, None, None, CSV_DIR + split + ".csv", bool(flag)] + [split])
     long = yes.assign(video_id=df.video).melt(id_vars="video_id", var_name="label")
     positives = long.loc[long.value, ["video_id", "label"]].copy()
     positives.insert(0, "source_id", "panaf20k")

@@ -7,6 +7,7 @@ Table videos {
   duration_s float [note: 'Clip length in seconds when supplied.']
   source_url varchar [not null, note: 'Public source file or archive URL. For archives locate the member using the video ID.']
   quality_flag boolean [not null, note: 'True when no_behaviour and another whole-video label are both positive.']
+  split varchar [note: 'Official train, val, validation or test split named by the source. Null for MammAlps, which publishes none.']
   indexes {
     (source_id, video_id) [pk]
   }

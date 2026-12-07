@@ -27,8 +27,8 @@ with sync_playwright() as pw:
         search.press("Enter")
 
     if not args.sample:
-        expect(page.locator("#clip-count")).to_contain_text("220 of 232")
-        expect(page.locator("#contrast")).to_contain_text("1,048 of 2,911")
+        expect(page.locator("#clip-count")).to_contain_text("1,095 of 1,153")
+        expect(page.locator("#contrast")).to_contain_text("5,209 of 14,481")
     else:
         expect(page.locator("#clip-rows tbody tr").first).to_be_visible()
     before = page.locator("#clip-rows tbody tr").first.inner_text()
@@ -37,7 +37,7 @@ with sync_playwright() as pw:
         expect(page.locator("#clip-rows tbody tr").first).not_to_have_text(before)
     page.locator("#quality input").check()
     if not args.sample:
-        expect(page.locator("#clip-count")).to_contain_text("219 of 231")
+        expect(page.locator("#clip-count")).to_contain_text("1,091 of 1,149")
     # Clicking a heatmap square must load that pair into both menus.
     # The top-left square pairs a behavior with itself, so click the second square of the first row.
     grid_area = page.locator("#pair-map .nsewdrag").first
@@ -52,15 +52,16 @@ with sync_playwright() as pw:
         args.screens.mkdir(exist_ok=True, parents=True)
         page.screenshot(path=args.screens / "clip-dashboard.png", full_page=True)
     page.get_by_text("Animals, frame by frame", exact=True).click()
-    expect(page.locator("#frame-count")).to_contain_text("483" if args.sample else "3,056")
+    expect(page.locator("#frame-count")).to_contain_text("483" if args.sample else "251,409")
     expect(page.locator("#frame-detail")).to_contain_text("checked with GBIF")
     choose("src", "panaf500")
     choose("animal", "gorilla")
     expect(page.locator("#frame-detail")).to_contain_text("Gorilla (genus)")
+    # Menus list only what the chosen dataset contains: switching away from MammAlps drops red deer.
+    choose("src", "mammalps")
     choose("animal", "red deer")
-    expect(page.locator("#frame-count")).to_contain_text("0 matching")
-    expect(page.locator("#frame-detail")).to_contain_text("No matching video")
-    choose("animal", "All animals")
+    choose("src", "panaf500")
+    expect(page.locator("#animal .Select-value-label")).to_have_text("All animals")
     choose("src", "Both datasets")
     expect(page.locator("#frame-detail")).to_contain_text("checked with GBIF")
     if args.screens:
