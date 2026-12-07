@@ -1,1 +1,1 @@
-{"clip_filter_combinations": 648, "results_pages_checked": 3579, "frame_filter_combinations": 288, "empty_frame_selections": 190, "reference": "independent native JSON / CSV vs. the same SQL used by the dashboard", "target": "disposable local PostgreSQL, full release"}
+{"clip_filter_combinations": 1620, "results_pages_checked": 17322, "frame_filter_combinations": 576, "empty_frame_selections": 405, "reference": "independent native JSON / CSV vs. the same SQL used by the dashboard", "target": "disposable local PostgreSQL, full release"}

@@ -64,6 +64,6 @@ python -m playwright install chromium
 python tools/check_browser.py https://ds6600-wildlife-atlas.onrender.com
 ~~~
 
-The [filter matrix](audit/filter-matrix.json) checked 648 whole-video selections, all 3,579 result pages and 288 frame selections, including 190 empty results. These counts come from a full disposable PostgreSQL database using exactly the SQL imported by Dash. The public browser run separately exercises representative paths.
+The [filter matrix](audit/filter-matrix.json) checked 1,620 whole-video selections (every tag pair, with and without the doubtful videos, and each official split), all 17,322 result pages and 576 frame selections, including 405 empty results. These counts come from a full disposable PostgreSQL database using exactly the SQL imported by Dash. The public browser run separately exercises representative paths.
 
 The [release audit](audit/release.json) contains a full-table comparison and five warm SQL timings measured from the original workstation. Timings depend on location, network and database state. The [local reload result](audit/reload.json) and [scope of AI assistance](AI_USE.md) are separate. Keep the private, student-authored report outside this engineering review.
