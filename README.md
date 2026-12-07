@@ -2,6 +2,8 @@
 
 DS 6600 · University of Virginia · educational, noncommercial use.
 
+[第一次使用看板](START_HERE_ZH.md) · [逐文件核查代码来源](CODE_ORIGINS_ZH.md)
+
 [Live dashboard](https://ds6600-wildlife-atlas.onrender.com) · [Rubric and functional checks](REVIEW.md) · [Database documentation](https://y-yiqing.github.io/ds6600-wildlife-atlas/) · [Release evidence](docs/release.html) · [Teaching-code map](TEACHING_CODE.md) · [Data and license credits](docs/sources.html) · [AI assistance record](AI_USE.md)
 
 ## What this project does

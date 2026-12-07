@@ -10,4 +10,6 @@ Technical record as of December 6, 2026. The project author should review this r
 | Report preparation | Codex obtained Elsevier’s existing template, generated a figure from checked counts and prepared a private checklist of questions and source material. No original student report narrative, personal contribution or ethics declaration was drafted by Codex. |
 | Final author review | Before submission, the author must verify the above, record any assistance subsequently used on the report text or other parts, and describe their own review accurately. |
 
+Codex also audited file origins, switched the table display to the instructor’s Bootstrap component, adapted the instructor’s DBML table writer, and prepared a Chinese visitor guide. The wildlife-specific queries and independent verification scripts are attributed to the project in the [file inventory](CODE_ORIGINS_ZH.md).
+
 [Instructor code mapping](TEACHING_CODE.md) · [data credits](https://y-yiqing.github.io/ds6600-wildlife-atlas/sources.html).

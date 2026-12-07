@@ -24,12 +24,27 @@ loaded_at|timestamp with time zone NOT NULL|UTC-aware database time of the last 
 dot = [
     'digraph wildlife { rankdir=LR; graph [bgcolor="transparent",pad=.22,ranksep=.7]; node [shape=box,style="rounded,filled",fontname="Helvetica",color="#417968",fillcolor="#edf5ed",margin=".15,.1"]; edge [fontname=Helvetica,fontsize=10,color="#49655d",arrowsize=.65];'
 ]
+
+
+def table_to_dbml(table_name, column_specs, primary_key):
+    # Adapted from Kropko's contrans.pandas_df_to_dbml (contrans.py lines 422–438).
+    # The model used to create the PostgreSQL tables supplies types and annotations. A DataFrame dtype alone
+    # cannot preserve a compound PK, nullability or the widths of integer columns.
+    dbml_string = f"Table {table_name} {{\n"
+    for column_name, dbml_type in column_specs:
+        dbml_string += f"  {column_name} {dbml_type}\n"
+    if len(primary_key) > 1:
+        dbml_string += "  indexes {\n    (" + ", ".join(primary_key) + ") [pk]\n  }\n"
+    dbml_string += "}\n"
+    return dbml_string
+
+
 dbml = []
 sections = []
 for name, t in model.items():
     pk_text = ", ".join(t.pk)
     dot.append(f'"{name}" [label=<<B>{name}</B><BR/><FONT POINT-SIZE="10">PK: {pk_text}</FONT>>];')
-    dbml.append("Table " + name + " {")
+    column_specs = []
     rows = []
     for c, typ, note in t.fields:
         pk = c in t.pk
@@ -44,15 +59,13 @@ for name, t in model.items():
             + (["not null"] if "NOT NULL" in typ else [])
             + ["note: '" + note.replace("'", "\\'") + "'"]
         )
-        dbml.append("  " + c + " " + dbtype + " [" + ", ".join(opts) + "]")
+        column_specs.append((c, dbtype + " [" + ", ".join(opts) + "]"))
         rows.append(
             "<tr>"
             + "".join("<td>" + escape(str(z)) + "</td>" for z in [c, typ, keystatus or "—", note])
             + "</tr>"
         )
-    if len(t.pk) > 1:
-        dbml += ["  indexes {", "    (" + ", ".join(t.pk) + ") [pk]", "  }"]
-    dbml.append("}")
+    dbml.append(table_to_dbml(name, column_specs, t.pk).rstrip("\n"))
     sections.append(
         f'<section id="{name}"><h2>{name}</h2><p>{escape(t.grain)}</p><div class="scroll"><table><thead><tr><th>Field</th><th>Type and nullability</th><th>Key / target</th><th>Meaning</th></tr></thead><tbody>'
         + "".join(rows)

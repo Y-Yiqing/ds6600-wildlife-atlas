@@ -1,6 +1,7 @@
 """Dash application adapted from Kropko's app_render_example.py and project-template/src/app.py."""
 import os
 from dash import Dash, dcc, html, Input, Output
+import dash_bootstrap_components as dbc
 import plotly.express as px
 from flask import jsonify
 from . import queries as q
@@ -37,28 +38,12 @@ def grid(df, labels=None):
     if df.empty:
         return html.P("No matching records for this selection.")
     labels = labels or {}
-    d = df.fillna("—")
-    return html.Div(
-        html.Table(
-            [
-                html.Thead(
-                    html.Tr(
-                        [
-                            html.Th(labels.get(k, k.replace("_", " ")), scope="col")
-                            for k in d.columns
-                        ]
-                    )
-                ),
-                html.Tbody(
-                    [
-                        html.Tr([html.Td(str(x)) for x in row])
-                        for row in d.itertuples(index=False, name=None)
-                    ]
-                ),
-            ]
-        ),
-        className="table-wrap",
-    )
+    # Kropko, contrans2026/app_render_example.py lines 117–128 (fixed link in TEACHING_CODE.md).
+    # Display strings keep False visible in the browser and preserve the original source IDs.
+    display = df.fillna("—").astype(str)
+    display.columns = [labels.get(k, k.replace("_", " ")) for k in display.columns]
+    table = dbc.Table.from_dataframe(display, striped=True, bordered=True, hover=True)
+    return html.Div(table, className="table-wrap")
 
 
 def make_layout():
@@ -78,6 +63,7 @@ def make_layout():
                     html.P(
                         "Find videos annotated with a behavior. Check whether the evidence identifies a whole clip or a specific animal in a specific frame."
                     ),
+                    html.Div(link("中文使用指南", REPO + "/blob/main/START_HERE_ZH.md")),
                     html.Small(
                         "Current release · "
                         + "  /  ".join(f"{s}: {n:,} videos" for s, n in counts.items())
@@ -126,6 +112,9 @@ def make_layout():
                                     config={"displayModeBar": False, "responsive": True},
                                 ),
                                 html.H3("Matching source records"),
+                                html.P(
+                                    "Each row is one clip carrying both selected labels. Use its source ID to find it in the original CSV. Changing the results page only changes the IDs shown."
+                                ),
                                 html.Div(id="clip-rows"),
                                 field("Results page", "page", [], 0),
                                 link("Original PanAf20K test CSV", CSV_URL),
@@ -167,6 +156,9 @@ def make_layout():
                                 ),
                                 html.Div(id="frame-count", className="metric", role="status"),
                                 field("Matching video", "video", [], None),
+                                html.P(
+                                    "Each row below is one animal in one frame of this video. The same animal can appear in many rows. A frame ID refers to the original annotation."
+                                ),
                                 html.Div(id="frame-detail"),
                                 html.H3("MammAlps activity context"),
                                 html.P(
@@ -186,6 +178,9 @@ def make_layout():
                         children=html.Section(
                             [
                                 html.H2("What each source can tell you"),
+                                html.P(
+                                    "Each row below is one annotation collection. Grain tells you whether its records describe an entire clip or a particular frame."
+                                ),
                                 grid(inv),
                                 html.P(
                                     [
