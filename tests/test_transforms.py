@@ -99,3 +99,33 @@ def test_known_frame_records(video, frame, animal, expected):
     assert len(row) == 1
     got = row.iloc[0][["animal_label", "action", "activity", "action2", "bbox"]].tolist()
     assert [None if pd.isna(x) else x for x in got] == expected
+
+
+def write_matches(folder, rows):
+    with open(folder / "panaf-video-matches.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["panaf500_video", "panaf20k_video", "mp4_bytes", "sha256"])
+        w.writerows(rows)
+
+
+def test_sample_twin_without_tags_dropped():
+    assert transform(SAMPLE)["video_matches"].empty
+
+
+def test_video_match_needs_tagged_clip(copy_sample):
+    """A byte-identical pair is linked only when PanAf20K publishes tags for its copy."""
+    tagged = pd.read_csv(copy_sample / "panaf20k_test.csv", dtype=str).video[0]
+    write_matches(copy_sample, [["1nMkeYyJVn", "acp000byjf", 5, "a" * 64], ["1nMkeYyJVn", tagged, 5, "b" * 64]])
+    m = transform(copy_sample)["video_matches"]
+    assert m[["frame_video_id", "clip_video_id"]].values.tolist() == [["1nMkeYyJVn", tagged]]
+
+
+@pytest.mark.parametrize("bad", ["duplicate", "sha"])
+def test_video_match_must_be_one_to_one(copy_sample, bad):
+    tagged = pd.read_csv(copy_sample / "panaf20k_test.csv", dtype=str).video[0]
+    rows = [["1nMkeYyJVn", tagged, 5, "a" * 64]]
+    rows += [["Other00000", tagged, 5, "b" * 64]] if bad == "duplicate" else []
+    rows[0][3] = rows[0][3] if bad == "duplicate" else "not-a-hash"
+    write_matches(copy_sample, rows)
+    with pytest.raises(ValueError, match="one-to-one"):
+        transform(copy_sample)

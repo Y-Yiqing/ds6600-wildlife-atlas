@@ -99,6 +99,10 @@ def pull(raw=RAW, *, live_taxonomy=False):
         cached(raw / "panaf500" / n, PAN + n)
     for split in SPLITS:
         cached(raw / f"panaf20k_{split}.csv", CSV_DIR + split + ".csv")
+    # Byte-identical PanAf500/PanAf20K pairs, frozen by tools/match_panaf_videos.py.
+    matches = ROOT / "tools/panaf-video-matches.csv"
+    if matches.exists():
+        (raw / matches.name).write_bytes(matches.read_bytes())
     for label, name in NAMES.items():
         dest = raw / "gbif" / (label + ".json")
         frozen = SAMPLE / "gbif" / (label + ".json")

@@ -5,10 +5,13 @@ digraph wildlife { rankdir=LR; graph [bgcolor="transparent",pad=.22,ranksep=.7];
 "observations" [label=<<B>observations</B><BR/><FONT POINT-SIZE="10">PK: source_id, video_id, frame_id, animal_id</FONT>>];
 "behavior_labels" [label=<<B>behavior_labels</B><BR/><FONT POINT-SIZE="10">PK: source_id, label</FONT>>];
 "video_labels" [label=<<B>video_labels</B><BR/><FONT POINT-SIZE="10">PK: source_id, video_id, label</FONT>>];
+"video_matches" [label=<<B>video_matches</B><BR/><FONT POINT-SIZE="10">PK: frame_source_id, frame_video_id</FONT>>];
 "release_manifest" [label=<<B>release_manifest</B><BR/><FONT POINT-SIZE="10">PK: release_key</FONT>>];
 "taxa" -> "taxon_map" [label="1 to many"];
 "videos" -> "observations" [label="1 to many"];
 "taxon_map" -> "observations" [label="1 to many"];
 "videos" -> "video_labels" [label="1 to many"];
 "behavior_labels" -> "video_labels" [label="1 to many"];
+"videos" -> "video_matches" [label="1 to 0 or 1"];
+"videos" -> "video_matches" [label="1 to 0 or 1"];
 }

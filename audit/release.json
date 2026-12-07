@@ -5,9 +5,10 @@
     "taxon_map": 7,
     "observations": 1154886,
     "behavior_labels": 18,
-    "video_labels": 32759
+    "video_labels": 32759,
+    "video_matches": 287
   },
-  "raw_digest": "12f9690d5e9b518df34193dfbb376ad1e23e19d0e3dee1e68620a61aceefeb47",
+  "raw_digest": "4de268f786f794849a206579eec97b308def28fb441f5c240559dff8cf563c7a",
   "inventory": [
     {
       "source_id": "mammalps",
@@ -96,11 +97,11 @@
     ]
   },
   "warm_query_ms": [
-    422.5,
-    396.2,
-    461.2,
-    466.6,
-    410.4
+    453.9,
+    457.0,
+    509.5,
+    574.5,
+    476.1
   ],
   "location": "local Python client to Neon, pooled read-only role",
   "schema_keys_and_full_tables_equal": true

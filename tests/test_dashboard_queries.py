@@ -99,3 +99,20 @@ def test_clip_callback_sentence(dashboard):
     count, contrast, *_ = app.clips("tool_use", "feeding", [])
     assert count == "4 of 4 videos tagged tool use are also tagged feeding (100.0%)."
     assert contrast.startswith("For comparison, 2 of 12 videos without tool use are tagged feeding")
+
+
+@pytest.mark.parametrize("mode", ["both", "first_only"])
+def test_video_list_matches_csv_for_every_pair(dashboard, mode):
+    """The results table lists videos with both tags, or with the first tag and not the second."""
+    rows = csv_rows()
+    for a in TAGS:
+        for b in TAGS:
+            got = dashboard.clip_ids(a, b, False, None, "all", mode).video_id.tolist()
+            want = sorted(
+                v[1:]
+                for r in rows
+                if a in r and ((b in r) == (mode == "both"))
+                for v in r
+                if v.startswith("@")
+            )
+            assert got == want, (a, b, mode)

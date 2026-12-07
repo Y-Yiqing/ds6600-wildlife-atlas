@@ -12,7 +12,7 @@ DS 6600 · University of Virginia · educational, noncommercial use. [Review gui
 
 Researchers who film wild animals with camera traps describe behavior at two different levels. Some datasets tag a whole video with every behavior that appears in it. Others draw a box around each animal in each frame and name its action. The two kinds of record answer different questions, and a reader can easily mix them up. This project keeps both kinds in one database without merging them, so each count states what one record means.
 
-A visitor can find out, for example, that 1,095 of the 1,153 PanAf20K videos tagged *tool use* are also tagged *feeding* (95.0%), compared with 5,209 of the 14,481 videos without tool use (36.0%). A menu restricts this to one official split; the test split alone gives 220 of 232 (94.8%) against 1,048 of 2,911 (36.0%). A heatmap compares every pair of behaviors in the same way. A second tab lists the frames where a chosen animal performs a chosen action, with the original frame number and box, and links back to the source file. The release contains every published annotation file: 2,459 MammAlps frame files, 500 PanAf500 frame files and the 15,634 videos in the three PanAf20K label CSVs.
+A visitor can find out, for example, that 1,095 of the 1,153 PanAf20K videos tagged *tool use* are also tagged *feeding* (95.0%), compared with 5,209 of the 14,481 videos without tool use (36.0%). A menu restricts this to one official split; the test split alone gives 220 of 232 (94.8%) against 1,048 of 2,911 (36.0%). A box at the top of the page states three findings with a link to each. A heatmap compares every pair of behaviors in the same way. The video list can show the exceptions instead, for example the 58 videos tagged *tool use* but not *feeding*, and any list can be downloaded as CSV. A second tab lists the frames where a chosen animal performs a chosen action, with the original frame number and box, and links back to the source file. The release contains every published annotation file: 2,459 MammAlps frame files, 500 PanAf500 frame files and the 15,634 videos in the three PanAf20K label CSVs.
 
 ## Data sources
 
@@ -23,7 +23,7 @@ A visitor can find out, for example, that 1,095 of the 1,153 PanAf20K videos tag
 | [PanAf20K labels](https://data.bris.ac.uk/datasets/1h73erszj3ckn2qjwm4sqmr2wt/PanAf20K/annotations/) | 18 true/false behavior tags for each of 15,634 videos, in train, val and test CSVs (10,943, 1,548 and 3,143 videos) | Public CSVs at the same deposit, no key | Non-Commercial Government Licence v2 |
 | [GBIF species match API](https://techdocs.gbif.org/en/openapi/v1/species) | Scientific name, rank and GBIF key for each animal label | Public REST API, no key | GBIF Backbone Taxonomy, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
-How the sources relate. Every animal label in MammAlps and PanAf500 is linked to a GBIF taxon through the `taxon_map` table. PanAf500 and PanAf20K come from the same Pan African Programme, but their video IDs are not assumed to identify the same recording, so the two are not joined video by video.
+How the sources relate. Every animal label in MammAlps and PanAf500 is linked to a GBIF taxon through the `taxon_map` table. PanAf500 and PanAf20K come from the same Pan African Programme but name their videos differently and publish no crosswalk. `tools/match_panaf_videos.py` compares the MP4 files themselves: a PanAf500 file can only equal a PanAf20K file of the same size, and each same-size candidate is then hashed with SHA-256. All 500 PanAf500 videos have a byte-identical file in PanAf20K. For 287 of them that file carries tags, and the `video_matches` table stores those 287 pairs with the shared hash. Seven PanAf20K files are stored twice, once with tags and once without, so the tagged copy is the one kept. The frame tab names the twin and its tags, and the video list on the first tab names the frame-by-frame copy. The two collections split these videos differently: 47 PanAf20K test videos are PanAf500 training videos, which matters for anyone who trains on one collection and tests on the other.
 
 Notes for a future reader:
 
@@ -38,9 +38,9 @@ Full credits for each dataset and its authors are in [docs/sources.html](https:/
 
 ```
 src/extract.py     downloads every annotation file and the GBIF replies to data/raw/ and checks their digests
-src/transform.py   parses the two JSON layouts and the CSV, checks every join, returns six tables
+src/transform.py   parses the two JSON layouts and the CSVs, checks every join, returns seven tables
 src/model.py       one description of each table, used for the PostgreSQL DDL and the documentation
-src/load.py        writes the six tables to PostgreSQL in one transaction
+src/load.py        writes the seven tables to PostgreSQL in one transaction
 src/queries.py     the SQL the dashboard runs
 src/app.py         the Dash app the deployment runs
 flow.py            runs extract, transform and load as Prefect tasks
@@ -54,11 +54,12 @@ flow.py            runs extract, transform and load as Prefect tasks
 
 ## Database
 
-PostgreSQL 16: Neon in production and a local container for the sample. There are six data tables and one technical table.
+PostgreSQL 16: Neon in production and a local container for the sample. There are seven data tables and one technical table.
 
 - `videos` has one row per source video. Each video has many `observations` (one animal in one frame) and many `video_labels` (one positive whole-video tag).
 - `taxa` has one row per GBIF taxon. Each taxon has many `taxon_map` rows, and each `taxon_map` row (one animal label in one source) has many `observations`.
 - `behavior_labels` lists the 18 PanAf20K tags. Each tag has many `video_labels`.
+- `video_matches` links a PanAf500 video to the PanAf20K video with the same MP4 file. Both sides point to `videos`, and each video has at most one twin.
 - `release_manifest` stores the input digest of the current load and is not linked to the other tables.
 
 Video IDs are unique only within a source, so most keys are compound, for example (`source_id`, `video_id`, `frame_id`, `animal_id`) for an observation.
@@ -96,7 +97,7 @@ python -m src.load
 gunicorn --bind 127.0.0.1:8066 src.app:server
 ```
 
-`python flow.py` runs the first two steps as a Prefect flow instead; install `requirements-pipeline.txt` first. The download time depends on the network. With the files cached, the full load to Neon took about two and a half minutes (141 seconds) from the original workstation. After loading, give the app's role `SELECT` on the project tables and `USAGE` on their schema.
+`python flow.py` runs the first two steps as a Prefect flow instead; install `requirements-pipeline.txt` first. The download time depends on the network. With the files cached, the full load to Neon took two and a half to three minutes from the original workstation (141 and 184 seconds in two runs). After loading, give the app's role `SELECT` on the project tables and `USAGE` on their schema.
 
 ### Running the tests
 
@@ -106,7 +107,7 @@ The validation checks run against `data/sample/`, so they work without credentia
 pytest
 ```
 
-The 26 tests cover four families. Pandera checks types and ranges. The pipeline must reject a changed flag list, an unknown flag value, a duplicate frame, and a GBIF reply whose name or rank changed. Known records copied by hand from the source files must come out unchanged, and the number of video-label rows must equal the number of `True` cells in the CSV. Finally, `tests/test_dashboard_queries.py` runs the dashboard's own SQL on the sample through DuckDB and compares every answer with counts taken straight from the files.
+The 32 tests cover four families. Pandera checks types and ranges. The pipeline must reject a changed flag list, an unknown flag value, a duplicate frame, and a GBIF reply whose name or rank changed, and a video match that is not one-to-one. A match is kept only when the PanAf20K copy has tags. Known records copied by hand from the source files must come out unchanged, and the number of video-label rows must equal the number of `True` cells in the CSV. Finally, `tests/test_dashboard_queries.py` runs the dashboard's own SQL on the sample through DuckDB and compares every answer with counts taken straight from the files, including the video lists for both tags and for the first tag only.
 
 Independent checks for the full release are in `tools/`. `python tools/check_original.py` recomputes the headline numbers from each original CSV with DuckDB. `tools/release_evidence.py` compares the published database with the source files. The [review guide](REVIEW.md) explains these and a browser test.
 
@@ -135,7 +136,7 @@ audit/               frozen input digests and saved results of the release check
 - The "times as common" comparisons are descriptive. They carry no confidence interval, and pairs with fewer than five videos are greyed out rather than tested.
 - 51 PanAf20K videos are tagged *no behaviour* together with another behavior, which is probably a labelling slip. They are kept and can be excluded.
 - Five animal labels are resolved only to genus, so the database cannot say which species of fox, hare, roe deer, chimpanzee or gorilla was filmed.
-- PanAf500 and PanAf20K videos are not linked to each other.
+- Only byte-identical MP4 files are linked between PanAf500 and PanAf20K. A re-encoded or trimmed copy of the same recording would not be found. The two collections also assign the same video to different splits, so a split filter on one does not carry over to the other.
 - The GBIF replies are frozen. A later change in GBIF's taxonomy is not picked up without review.
 - No video, image or precise camera location is redistributed.
 

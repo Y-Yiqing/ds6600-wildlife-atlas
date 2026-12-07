@@ -3,7 +3,8 @@ import os
 import json
 import numpy as np
 import pandas as pd
-from dash import Dash, dcc, html, Input, Output, no_update
+from functools import lru_cache
+from dash import Dash, dcc, html, Input, Output, State, ALL as EVERY, ctx, no_update
 import dash_bootstrap_components as dbc
 import plotly.express as px
 from flask import jsonify
@@ -124,7 +125,93 @@ def swatch(color, text):
     )
 
 
+def strongest_pairs(d, top=3):
+    """Pairs that show up together far more often than chance and are common enough to matter:
+    at least 100 videos with the row tag, 30 with both, and 10% of the row videos carrying the column tag."""
+    d = d[(d.first_tag != "no_behaviour") & (d.second_tag != "no_behaviour")]
+    total = int(d.total.iloc[0])
+    n = d[d.first_tag == d.second_tag].set_index("first_tag").n_both
+    d = d[d.first_tag != d.second_tag].assign(n_a=lambda x: x.first_tag.map(n), n_b=lambda x: x.second_tag.map(n))
+    d = d.assign(share=d.n_both / d.n_a, other=(d.n_b - d.n_both) / (total - d.n_a))
+    d = d.assign(ratio=d.share / d.other)
+    d = d[(d.n_a >= 100) & (d.n_both >= 30) & (d.share >= 0.10)]
+    d = d[~d[["first_tag", "second_tag"]].apply(frozenset, axis=1).isin([frozenset({"tool_use", "feeding"})])]
+    d = d.sort_values("ratio", ascending=False)
+    d = d[~d[["first_tag", "second_tag"]].apply(frozenset, axis=1).duplicated()]
+    return d.head(top)
+
+
+def show(label, a, b, mode="both"):
+    """A small link that loads a pair (and list mode) into the first tab."""
+    return dbc.Button(
+        label,
+        id={"type": "show", "index": f"{a}|{b}|{mode}"},
+        color="link",
+        size="sm",
+        className="p-0 ms-1 align-baseline",
+    )
+
+
+def findings():
+    m = q.clip_summary("tool_use", "feeding", False)
+    first, both, other, oo = int(m.first_n), int(m.both), int(m.total - m.first_n), int(m.b_without_a)
+    exceptions = q.clip_ids("tool_use", "feeding", False, None, ALL, "first_only")
+    boxed = int(exceptions.frame_video_id.notna().sum())
+    pairs = strongest_pairs(q.pair_counts(False))
+    top = pairs.iloc[0] if len(pairs) else None
+    items = [
+        html.Li(
+            [
+                html.B("Tool use almost always comes with feeding. "),
+                f"{both:,} of {first:,} tool-use videos ({100 * both / first:.1f}%) are also tagged feeding, "
+                f"against {100 * oo / other:.1f}% of the others.",
+                show("Show", "tool_use", "feeding"),
+            ]
+        ),
+        html.Li(
+            [html.B("Other pairs that go together: ")]
+            + [
+                html.Span(
+                    [nice(r.first_tag), " + ", nice(r.second_tag), f" {r.ratio:.0f}×", show("Show", r.first_tag, r.second_tag)],
+                    className="d-inline-block me-3",
+                )
+                for r in pairs.itertuples()
+            ]
+            + (
+                [
+                    html.Div(
+                        f"× = how many times as common. For example, {100 * top.share:.1f}% of {nice(top.first_tag)} "
+                        f"videos are tagged {nice(top.second_tag)}, against {100 * top.other:.1f}% of the others.",
+                        className="text-muted small",
+                    )
+                ]
+                if top is not None
+                else []
+            )
+        ),
+        html.Li(
+            [
+                html.B(f"{len(exceptions):,} tool-use videos have no feeding tag. "),
+                "Either the tool served another purpose or the feeding tag was missed, so these are worth a look"
+                + (f". {boxed} also has frame-by-frame boxes." if boxed == 1 else f". {boxed} also have frame-by-frame boxes." if boxed else "."),
+                show("List them", "tool_use", "feeding", "first_only"),
+            ]
+        ),
+    ]
+    return html.Div(
+        [html.Div("What the data shows", className="fw-semibold mb-1"), html.Ol(items, className="mb-0 ps-3")],
+        className="rounded-3 bg-light p-3 my-3",
+        style={"borderLeft": f"4px solid {ACCENT}"},
+    )
+
+
 def make_layout():
+    # The page text and menus depend only on the loaded release, so build them once per release.
+    return layout_for(q.release())
+
+
+@lru_cache(maxsize=2)
+def layout_for(release):
     inv = q.inventory()
     counts = {r.source_id: int(r.videos) for r in inv.itertuples()}
     tags = q.read("SELECT label FROM behavior_labels ORDER BY label").label
@@ -155,6 +242,7 @@ def make_layout():
                 ]
             ),
             guide(),
+            findings(),
             dcc.Tabs(
                 value="clips",
                 id="view",
@@ -233,10 +321,39 @@ def make_layout():
                                     config={"displayModeBar": False, "responsive": True},
                                 ),
                                 note("“No behaviour” is left out, since it means none of the others happened."),
-                                html.H3("Videos with both tags", className="h4 mt-4"),
-                                note("12 per page. Look up each ID in the original CSV."),
+                                html.H3("Video list", className="h4 mt-4"),
+                                dbc.RadioItems(
+                                    id="list-mode",
+                                    options=[
+                                        {"label": "Both tags", "value": "both"},
+                                        {"label": "First tag only, the exceptions", "value": "first_only"},
+                                    ],
+                                    value="both",
+                                    inline=True,
+                                    className="mb-1",
+                                ),
+                                note("12 per page. Look up each ID in the original CSV. A frame-by-frame copy is the "
+                                     "same MP4 in PanAf500, open it on the second tab."),
                                 html.Div(id="clip-rows"),
-                                dbc.Row(field("Page", "page", [], 0, 3)),
+                                dbc.Row(
+                                    [
+                                        field("Page", "page", [], 0, 3),
+                                        dbc.Col(
+                                            dbc.Button(
+                                                "Download the full list (CSV)",
+                                                id="clip-csv",
+                                                color="primary",
+                                                outline=True,
+                                                size="sm",
+                                            ),
+                                            xs=12,
+                                            md=4,
+                                            className="mb-3 d-flex align-items-end",
+                                        ),
+                                    ]
+                                ),
+                                dcc.Download(id="clip-download"),
+                                dcc.Store(id="scroll-sink"),
                                 link("Original PanAf20K label CSVs", CSV_DIR),
                             ],
                             className="pb-4",
@@ -275,7 +392,24 @@ def make_layout():
                                     )
                                 ),
                                 html.P(id="frame-count", className="fs-4 fw-semibold mb-2", role="status"),
-                                dbc.Row(field("Open one of these videos", "video", [], None, 8)),
+                                dbc.Row(
+                                    [
+                                        field("Open one of these videos", "video", [], None, 8),
+                                        dbc.Col(
+                                            dbc.Button(
+                                                "Download this video list (CSV)",
+                                                id="frame-csv",
+                                                color="primary",
+                                                outline=True,
+                                                size="sm",
+                                            ),
+                                            xs=12,
+                                            md=4,
+                                            className="mb-3 d-flex align-items-end",
+                                        ),
+                                    ]
+                                ),
+                                dcc.Download(id="frame-download"),
                                 html.Div(id="frame-detail"),
                                 html.H3("Alps videos only: what was the animal doing overall?", className="h4 mt-4"),
                                 html.P(
@@ -327,7 +461,8 @@ def make_layout():
                                             [
                                                 link("PanAf20K", "https://obrookes.github.io/panaf.github.io/"),
                                                 ": the same ape project, whole-video tags for all three official splits. "
-                                                "Not linked to PanAf500 video by video here.",
+                                                f"{q.match_count():,} PanAf500 clips are byte-identical copies of tagged PanAf20K "
+                                                "videos and are linked in both tabs.",
                                             ]
                                         ),
                                         html.Li(
@@ -347,6 +482,11 @@ def make_layout():
                                     [
                                         html.Li("Counts describe these labelled videos, not wild animals in general."),
                                         html.Li("Doubtful “no behaviour” tags are kept. The first tab can hide them."),
+                                        html.Li(
+                                            f"The two ape collections split videos differently. {q.split_overlap():,} PanAf20K "
+                                            "test videos are PanAf500 training videos, so check the links before training "
+                                            "on one and testing on the other."
+                                        ),
                                         html.Li("No videos or exact camera locations are hosted here."),
                                     ]
                                 ),
@@ -395,8 +535,9 @@ def times(n, d, n2, d2):
     Input("tag-b", "value"),
     Input("quality", "value"),
     Input("split", "value"),
+    Input("list-mode", "value"),
 )
-def clips(a, b, quality, split=ALL):
+def clips(a, b, quality, split=ALL, mode="both"):
     m = q.clip_summary(a, b, bool(quality), split)
     base = int(m.first_n)
     both = int(m.both)
@@ -445,7 +586,7 @@ def clips(a, b, quality, split=ALL):
         phr,
         ctx,
         fig,
-        [{"label": str(i + 1), "value": i} for i in range(max(1, (both + 11) // 12))],
+        [{"label": str(i + 1), "value": i} for i in range(max(1, ((both if mode == "both" else base - both) + 11) // 12))],
         0,
     )
 
@@ -516,14 +657,39 @@ def pair_map(quality, split=ALL):
 @app.callback(
     Output("tag-a", "value"),
     Output("tag-b", "value"),
+    Output("list-mode", "value"),
+    Output("view", "value"),
     Input("pair-map", "clickData"),
+    Input({"type": "show", "index": EVERY}, "n_clicks"),
     prevent_initial_call=True,
 )
-def pick_pair(click):
+def pick_pair(click, shown=None):
+    """A heatmap square or a link in the findings box loads its pair into the two menus."""
+    t = ctx.triggered_id
+    if isinstance(t, dict):
+        if not any(shown or []):
+            return no_update, no_update, no_update, no_update
+        a, b, mode = t["index"].split("|")
+        return a, b, mode, "clips"
     if not click or click["points"][0]["x"] == click["points"][0]["y"]:
-        return no_update, no_update
+        return no_update, no_update, no_update, no_update
     p = click["points"][0]
-    return p["y"].replace(" ", "_"), p["x"].replace(" ", "_")
+    return p["y"].replace(" ", "_"), p["x"].replace(" ", "_"), no_update, no_update
+
+
+# After a findings link loads its pair, scroll to what changed: the list for exceptions, else the answer.
+app.clientside_callback(
+    """function (clicks) {
+        const t = dash_clientside.callback_context.triggered;
+        if (!t.length || !clicks.some(Boolean)) return dash_clientside.no_update;
+        const target = t[0].prop_id.includes("first_only") ? "list-mode" : "clip-count";
+        setTimeout(() => document.getElementById(target)?.scrollIntoView({behavior: "smooth", block: "start"}), 400);
+        return dash_clientside.no_update;
+    }""",
+    Output("scroll-sink", "data"),
+    Input({"type": "show", "index": EVERY}, "n_clicks"),
+    prevent_initial_call=True,
+)
 
 
 @app.callback(
@@ -533,12 +699,50 @@ def pick_pair(click):
     Input("quality", "value"),
     Input("page", "value"),
     Input("split", "value"),
+    Input("list-mode", "value"),
 )
-def clips_page(a, b, quality, page, split=ALL):
+def clips_page(a, b, quality, page, split=ALL, mode="both"):
     return grid(
-        q.clip_ids(a, b, bool(quality), page or 0, split),
-        {"video_id": "Video ID in the source CSV", "quality_flag": "Also tagged “no behaviour”?"},
+        q.clip_ids(a, b, bool(quality), page or 0, split, mode),
+        CLIP_COLUMNS,
     )
+
+
+CLIP_COLUMNS = {
+    "video_id": "Video ID in the source CSV",
+    "split": "Split",
+    "quality_flag": "Also tagged “no behaviour”?",
+    "frame_video_id": "Frame-by-frame copy (PanAf500)",
+}
+
+
+@app.callback(
+    Output("clip-download", "data"),
+    Input("clip-csv", "n_clicks"),
+    State("tag-a", "value"),
+    State("tag-b", "value"),
+    State("quality", "value"),
+    State("split", "value"),
+    State("list-mode", "value"),
+    prevent_initial_call=True,
+)
+def clip_csv(_, a, b, quality, split, mode):
+    d = q.clip_ids(a, b, bool(quality), None, split, mode)
+    name = f"panaf20k_{a}_{'and' if mode == 'both' else 'without'}_{b}_{split}.csv"
+    return dcc.send_data_frame(d.to_csv, name, index=False)
+
+
+@app.callback(
+    Output("frame-download", "data"),
+    Input("frame-csv", "n_clicks"),
+    State("src", "value"),
+    State("animal", "value"),
+    State("action", "value"),
+    prevent_initial_call=True,
+)
+def frame_csv(_, s, a, b):
+    d = q.frame_index(s, a, b)
+    return dcc.send_data_frame(d.to_csv, f"frames_{s}_{a}_{b}.csv", index=False)
 
 
 @app.callback(
@@ -614,6 +818,7 @@ def detail(v, animal, action):
             ],
             className="mb-1",
         ),
+        *twin_line(s, i),
         note("First 8 matching rows, in frame order. Numbers match the source file. Box = position in pixels."),
         grid(
             rows,
@@ -633,6 +838,27 @@ def detail(v, animal, action):
             else "Original frame annotation JSON",
             MAM if s == "mammalps" else q.video_url(s, i),
         ),
+    ]
+
+
+def twin_line(s, i):
+    """For a PanAf500 clip, the whole-video tags of its byte-identical PanAf20K copy."""
+    if s != "panaf500":
+        return []
+    t = q.twin(s, i)
+    if t.empty:
+        return [note("No tagged PanAf20K video has the same MP4 file.")]
+    r = t.iloc[0]
+    return [
+        html.P(
+            [
+                html.Span("Same MP4 as PanAf20K video ", className="text-muted"),
+                html.Strong(r.clip_video_id),
+                html.Span(f" ({SPLIT_NAMES.get(r.split, r.split).lower()} split), tagged: ", className="text-muted"),
+                ", ".join(nice(x) for x in (r.tags or "").split(", ") if x) or "no behavior",
+            ],
+            className="mb-1",
+        )
     ]
 
 

@@ -101,6 +101,24 @@ label|text NOT NULL|Positive source label. Within this edition a missing pair me
             (("source_id", "label"), "behavior_labels", ("source_id", "label")),
         ],
     ),
+    "video_matches": Table(
+        "One PanAf500 frame-annotated video whose MP4 file is byte-identical to a tagged PanAf20K video.",
+        fields(
+            """
+frame_source_id|text NOT NULL|Collection with the frame-by-frame annotation; always panaf500.
+frame_video_id|text NOT NULL|PanAf500 video ID.
+clip_source_id|text NOT NULL|Collection with the whole-video tags; always panaf20k.
+clip_video_id|text NOT NULL|PanAf20K video ID of the same MP4 file under its other name.
+mp4_bytes|bigint NOT NULL|File size listed by the deposit; equal sizes made the two files candidates.
+sha256|text NOT NULL|SHA-256 of the MP4, identical for both files. Computed by tools/match_panaf_videos.py.
+"""
+        ),
+        ("frame_source_id", "frame_video_id"),
+        [
+            (("frame_source_id", "frame_video_id"), "videos", ("source_id", "video_id")),
+            (("clip_source_id", "clip_video_id"), "videos", ("source_id", "video_id")),
+        ],
+    ),
 }
 
 
@@ -124,4 +142,6 @@ def table_sql(name, t):
         ]
     if name == "observations":
         parts += ["CHECK(frame_id>=0)"]
+    if name == "video_matches":
+        parts += ["UNIQUE (clip_source_id,clip_video_id)"]
     return "CREATE TABLE IF NOT EXISTS " + name + " (" + ",".join(parts) + ")"

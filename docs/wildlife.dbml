@@ -57,6 +57,18 @@ Table video_labels {
     (source_id, video_id, label) [pk]
   }
 }
+Table video_matches {
+  frame_source_id varchar [not null, note: 'Collection with the frame-by-frame annotation; always panaf500.']
+  frame_video_id varchar [not null, note: 'PanAf500 video ID.']
+  clip_source_id varchar [not null, note: 'Collection with the whole-video tags; always panaf20k.']
+  clip_video_id varchar [not null, note: 'PanAf20K video ID of the same MP4 file under its other name.']
+  mp4_bytes int [not null, note: 'File size listed by the deposit; equal sizes made the two files candidates.']
+  sha256 varchar [not null, note: 'SHA-256 of the MP4, identical for both files. Computed by tools/match_panaf_videos.py.']
+  indexes {
+    (frame_source_id, frame_video_id) [pk]
+    (clip_source_id, clip_video_id) [unique]
+  }
+}
 Table release_manifest {
   release_key varchar [pk, not null, note: 'Identifier of the loader edition.']
   input_sha256 varchar [not null, note: 'SHA-256 over sorted source paths and raw content digests.']
@@ -67,3 +79,5 @@ Ref: observations.(source_id, video_id) > videos.(source_id, video_id)
 Ref: observations.(source_id, animal_label) > taxon_map.(source_id, animal_label)
 Ref: video_labels.(source_id, video_id) > videos.(source_id, video_id)
 Ref: video_labels.(source_id, label) > behavior_labels.(source_id, label)
+Ref: video_matches.(frame_source_id, frame_video_id) - videos.(source_id, video_id)
+Ref: video_matches.(clip_source_id, clip_video_id) - videos.(source_id, video_id)

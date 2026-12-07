@@ -35,6 +35,16 @@ with sync_playwright() as pw:
     if not args.sample:
         choose("page", "2")
         expect(page.locator("#clip-rows tbody tr").first).not_to_have_text(before)
+    # The findings box loads the exceptions: tool use without feeding, and the CSV holds the whole list.
+    page.get_by_role("button", name="List them").click()
+    expect(page.locator("#list-mode input[value=first_only]")).to_be_checked()
+    expect(page.locator("#clip-rows tbody tr").first).to_be_visible()
+    with page.expect_download() as d:
+        page.locator("#clip-csv").click()
+    exceptions = Path(d.value.path()).read_text().strip().splitlines()[1:]
+    if not args.sample:
+        assert len(exceptions) == 58, len(exceptions)
+    page.locator("#list-mode input[value=both]").check()
     page.locator("#quality input").check()
     if not args.sample:
         expect(page.locator("#clip-count")).to_contain_text("1,091 of 1,149")
@@ -62,6 +72,11 @@ with sync_playwright() as pw:
     choose("animal", "red deer")
     choose("src", "panaf500")
     expect(page.locator("#animal .Select-value-label")).to_have_text("All animals")
+    if not args.sample:
+        # A PanAf500 clip names its byte-identical PanAf20K copy: one of the tool-use exceptions.
+        choose("action", "Any action")
+        choose("video", "Jje56HoTu7")
+        expect(page.locator("#frame-detail")).to_contain_text("Same MP4 as PanAf20K video acp0005a9x")
     choose("src", "Both datasets")
     expect(page.locator("#frame-detail")).to_contain_text("checked with GBIF")
     if args.screens:
@@ -82,6 +97,7 @@ with sync_playwright() as pw:
                 "clip_query": True,
                 "quality_filter": True,
                 "heatmap_click": True,
+                "exceptions_csv_rows": len(exceptions),
                 "pagination": not args.sample,
                 "frame_lookup": True,
                 "absent_combination": True,

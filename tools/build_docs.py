@@ -100,7 +100,8 @@ def with_keys(block, t):
     block = "\n".join(lines) + "\n"
     if len(t.pk) == 1:
         return block
-    return block[: -len("}\n")] + "  indexes {\n    (" + ", ".join(t.pk) + ") [pk]\n  }\n}\n"
+    extra = "    (clip_source_id, clip_video_id) [unique]\n" if any(c == "clip_video_id" for c, _, _ in t.fields) else ""
+    return block[: -len("}\n")] + "  indexes {\n    (" + ", ".join(t.pk) + ") [pk]\n" + extra + "  }\n}\n"
 
 
 dbml = []
@@ -126,12 +127,14 @@ for name, t in model.items():
     )
 for name, t in model.items():
     for cols, parent, refs in t.refs:
-        dot.append(f'"{parent}" -> "{name}" [label="1 to many"];')
+        # Each video appears at most once in video_matches: PK on the frame side, UNIQUE on the clip side.
+        single = name == "video_matches"
+        dot.append(f'"{parent}" -> "{name}" [label="{"1 to 0 or 1" if single else "1 to many"}"];')
 
         def ref(n, c):
             return n + "." + (c[0] if len(c) == 1 else "(" + ", ".join(c) + ")")
 
-        dbml.append("Ref: " + ref(name, cols) + " > " + ref(parent, refs))
+        dbml.append("Ref: " + ref(name, cols) + (" - " if single else " > ") + ref(parent, refs))
 dot.append("}")
 (out / "wildlife.dbml").write_text("\n".join(dbml) + "\n")
 (out / "schema.dot").write_text("\n".join(dot))
@@ -147,7 +150,7 @@ nav = "<nav>" + "".join(f'<a href="#{n}">{n}</a>' for n in model) + "</nav>"
     header
     + '<span class="tag">DS 6600 / DATABASE DOCUMENTATION</span><h1>Wildlife Behavior Atlas</h1><p>Field dictionary and relationships for the published annotation release.</p><p><a href="https://ds6600-wildlife-atlas.onrender.com">Open dashboard</a> · <a href="https://github.com/Y-Yiqing/ds6600-wildlife-atlas">Project repository</a> · <a href="wildlife.dbml">DBML schema</a> · <a href="sources.html">Sources &amp; attribution</a> · <a href="release.html">Release evidence</a></p>'
     + nav
-    + '<h2>Entity relationships</h2><img src="schema.svg" alt="Taxa to taxon_map to observations. Videos to observations and video_labels. Behavior_labels to video_labels. All arrows show one to many; release_manifest is standalone."><p>Video and frame identifiers are scoped to their source. One video can have many whole-clip labels. Frame tracks are local to a video.</p>'
+    + '<h2>Entity relationships</h2><img src="schema.svg" alt="Taxa to taxon_map to observations. Videos to observations and video_labels. Behavior_labels to video_labels. These arrows show one to many. Videos to video_matches twice, one to zero or one, linking a PanAf500 video to its PanAf20K copy. Release_manifest is standalone."><p>Video and frame identifiers are scoped to their source. One video can have many whole-clip labels. Frame tracks are local to a video. video_matches links a PanAf500 video to the PanAf20K video with the same MP4 file, so a video can have at most one twin.</p>'
     + "".join(sections)
     + "<h2>An example lookup</h2><pre>SELECT a.video_id FROM video_labels a\nJOIN video_labels b USING (source_id,video_id)\nWHERE a.source_id = 'panaf20k' AND a.label = 'tool_use'\n  AND b.label = 'feeding' ORDER BY a.video_id;</pre></main></html>"
 )
@@ -155,7 +158,7 @@ nav = "<nav>" + "".join(f'<a href="#{n}">{n}</a>' for n in model) + "</nav>"
     header
     + """<a href="index.html">Database guide</a><h1>Sources and attribution</h1>
 <h2>MammAlps</h2><p><a href="https://eceo-epfl.github.io/MammAlps/">MammAlps project and authors</a> · <a href="https://zenodo.org/records/15588220">Version 3 source archive and citation</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Source annotation JSON is provided by the dataset creators. This noncommercial educational project selects, reshapes and aggregates annotations. No media is redistributed.</p>
-<h2>PanAf</h2><p>Brookes and colleagues, <a href="https://doi.org/10.1007/s11263-024-02003-z">PanAf20K (IJCV, 2024)</a> and <a href="https://doi.org/10.5523/bris.1h73erszj3ckn2qjwm4sqmr2wt">University of Bristol dataset deposit</a>. Data from the Pan African Programme and Chimp&amp;See contributors. Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/non-commercial-government-licence/version/2/">Non-Commercial Government Licence</a>. Transformations include selecting test annotations, reshaping the 18 indicators and counting co-labels. No endorsement is implied.</p>
+<h2>PanAf</h2><p>Brookes and colleagues, <a href="https://doi.org/10.1007/s11263-024-02003-z">PanAf20K (IJCV, 2024)</a> and <a href="https://doi.org/10.5523/bris.1h73erszj3ckn2qjwm4sqmr2wt">University of Bristol dataset deposit</a>. Data from the Pan African Programme and Chimp&amp;See contributors. Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/non-commercial-government-licence/version/2/">Non-Commercial Government Licence</a>. Transformations include combining the train, validation and test annotations, reshaping the 18 indicators, counting co-labels and linking PanAf500 videos to byte-identical PanAf20K videos by SHA-256. No endorsement is implied.</p>
 <h2>Taxonomy</h2><p><a href="https://www.gbif.org/">GBIF</a> species-matching API. See each row in taxon_map for the actual request. Animal common names are not treated as globally unique identifiers.</p>
 <h2>Teaching code</h2><p>Jonathan Kropko, University of Virginia. <a href="https://github.com/jkropko/ds6600-project-template">DS 6600 project template</a> and <a href="https://github.com/jkropko/contrans2026">Congress Transparency Dashboard</a>. See the <a href="https://github.com/Y-Yiqing/ds6600-wildlife-atlas/blob/main/TEACHING_CODE.md">code provenance</a> for reuse and topic-specific adaptations.</p></main></html>"""
 )

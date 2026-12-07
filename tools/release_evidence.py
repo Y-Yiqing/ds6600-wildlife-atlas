@@ -139,7 +139,7 @@ def run():
         + f"""<p>All three PanAf20K splits. With tool use: {int(m.both):,} of {int(m.first_n):,} clips also tagged feeding. Without tool use: {int(m.b_without_a):,} of {int(m.total - m.first_n):,}. Each clip counts once. These tags indicate co-occurrence within a video. They do not resolve individual actors or event times.</p>"""
         + f"""<p>{flagged:,} of {int(m.total):,} clips contain no_behaviour alongside another label. Keeping those clips gives {int(m.both):,}/{int(m.first_n):,}; excluding them gives {int(clean.both):,}/{int(clean.first_n):,}.</p><h2>Row counts</h2><table><tr><th>Table</th><th>Rows</th></tr>"""
         + lines
-        + f"""</table><p>{inv.get("mammalps", 0):,} MammAlps videos and {inv.get("panaf500", 0):,} PanAf500 clips contribute frame records, the complete published annotation sets. Collection-qualified IDs are not treated as cross-source identities. These numbers describe annotations, not animal populations.</p><a href="sources.html">Data credits and limitations</a></html>"""
+        + f"""</table><p>{inv.get("mammalps", 0):,} MammAlps videos and {inv.get("panaf500", 0):,} PanAf500 clips contribute frame records, the complete published annotation sets. IDs are scoped to their collection. The only cross-collection link is video_matches: {counts.get("video_matches", 0):,} PanAf500 clips whose MP4 file is byte-identical, by SHA-256, to a tagged PanAf20K video. These numbers describe annotations, not animal populations.</p><a href="sources.html">Data credits and limitations</a></html>"""
     )
     print(json.dumps(payload))
 

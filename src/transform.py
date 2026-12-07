@@ -111,6 +111,22 @@ def transform(raw=RAW):
     long = yes.assign(video_id=df.video).melt(id_vars="video_id", var_name="label")
     positives = long.loc[long.value, ["video_id", "label"]].copy()
     positives.insert(0, "source_id", "panaf20k")
+    # PanAf500 and PanAf20K name the same MP4 files differently. tools/match_panaf_videos.py found
+    # the byte-identical pairs. PanAf20K stores a few files twice, once without tags, so keep a pair
+    # only when PanAf20K publishes tags for its video; the primary key then proves it is one-to-one.
+    matches = []
+    tagged = set(df.video)
+    f = raw / "panaf-video-matches.csv"
+    if f.exists():
+        m = pd.read_csv(f, dtype=str, keep_default_na=False)
+        if m.columns.tolist() != ["panaf500_video", "panaf20k_video", "mp4_bytes", "sha256"]:
+            raise ValueError("Unexpected video match schema")
+        if m.panaf20k_video.duplicated().any() or not m.sha256.str.fullmatch(r"[0-9a-f]{64}").all():
+            raise ValueError("Video matches must be one-to-one SHA-256 pairs")
+        frame_videos = {v[1] for v in videos if v[0] == "panaf500"}
+        for r in m.itertuples():
+            if r.panaf20k_video in tagged and r.panaf500_video in frame_videos:
+                matches.append(["panaf500", r.panaf500_video, "panaf20k", r.panaf20k_video, int(r.mp4_bytes), r.sha256])
     rows = [
         videos,
         list(taxa.values()),
@@ -118,6 +134,7 @@ def transform(raw=RAW):
         obs,
         [["panaf20k", t, t.replace("_", " ")] for t in TAGS],
         positives.values.tolist(),
+        matches,
     ]
     tables = {
         n: pd.DataFrame(r, columns=[c for c, _, _ in TABLES[n].fields])
