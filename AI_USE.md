@@ -16,4 +16,4 @@ On December 6–7, 2026, Anthropic's Claude independently re-checked the release
 
 [Instructor code mapping](TEACHING_CODE.md) · [data credits](https://y-yiqing.github.io/ds6600-wildlife-atlas/sources.html).
 
-OpenAI Codex adapted the source-video player and recording selector, linked the dashboard to dbdocs, and checked playback against the source recordings.
+OpenAI Codex assisted with commit ea364db and the follow-up playback improvements. It adapted the source-video player and recording selector, linked the dashboard to dbdocs, and checked playback against the source recordings.

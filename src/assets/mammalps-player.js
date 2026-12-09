@@ -56,12 +56,18 @@
       const media = await range(start, +compressed, request.signal);
       let bytes = 0;
       let checksum = 0xffffffff;
+      let reported = 0;
       const verify = new TransformStream({
         transform(chunk, controller) {
           bytes += chunk.length;
           if (bytes > +size) throw new Error("Unexpected recording length.");
           for (let i = 0; i < chunk.length; i++) {
             checksum = (checksum >>> 8) ^ crcTable[(checksum ^ chunk[i]) & 255];
+          }
+          const percent = Math.floor(100 * bytes / +size);
+          if (percent >= reported + 5 && active === item && figure.isConnected) {
+            reported = percent;
+            status.textContent = `Loading this recording from Zenodo… ${percent}%`;
           }
           controller.enqueue(chunk);
         },

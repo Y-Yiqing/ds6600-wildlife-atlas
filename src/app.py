@@ -889,11 +889,15 @@ def frames(s, a, b):
         }
         for r in found.itertuples()
     ]
-    # For searches across both datasets, start with a directly streamable MP4.
-    selected = next(
-        (c["value"] for c in choices if c["value"].startswith("panaf500|")),
-        choices[0]["value"] if choices else None,
-    )
+    # Start with a direct MP4 when possible. In an Alps-only result, keep the
+    # first download small without changing which recordings the search lists.
+    selected = next((c["value"] for c in choices if c["value"].startswith("panaf500|")), None)
+    if selected is None and choices:
+        media = mammalps_media()
+        selected = min(
+            (c["value"] for c in choices),
+            key=lambda v: media.get(v.split("|", 1)[1], {}).get("compressed", float("inf")),
+        )
     return (
         f"{len(found):,} matching videos · {int(found.annotations.sum()):,} animal-in-frame rows",
         choices,
