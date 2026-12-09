@@ -4,7 +4,13 @@ Updated 9 December 2026.
 
 ## Report and project disclosure
 
-Yiqing Yang wrote an earlier draft of the abstract, checked dashboard results against the source data and reviewed the report. OpenAI Codex drafted the English report from the project records, produced a Chinese translation and later edited the English text. OpenAI Codex and Anthropic Claude also assisted with the data pipeline, dashboard code and interface text, database documentation and validation tests.
+### Report writing
+
+Yiqing Yang wrote an earlier draft of the abstract and reviewed the report. OpenAI Codex drafted the English report from the project records, translated it into Chinese and later edited the English prose. Codex also prepared the review notes in the Word file.
+
+### Code, dashboard and documentation
+
+Yang checked dashboard results against the source data, identified the missing video on the frame-by-frame page and requested publication of the database documentation on dbdocs. OpenAI Codex and Anthropic Claude assisted with the data pipeline, dashboard queries and interface text, deployment, database documentation and validation tests.
 
 ## Assistance by task
 
