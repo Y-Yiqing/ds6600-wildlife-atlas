@@ -15,3 +15,5 @@ Codex also audited file origins and switched the table display to the instructor
 On December 6–7, 2026, Anthropic's Claude independently re-checked the release against the source files, then switched the page theme, download retries and DBML writer to the instructor's code, rewrote the dashboard text in plain language, added the three-step guide and the pair heatmap, added the hand-copied record, label-count and DuckDB dashboard-SQL tests with the planted-bug check, reorganised the README under the template headings and documented each sample file. It then loaded every published annotation file, added the findings box, the exception list and CSV downloads, and linked PanAf500 videos to byte-identical PanAf20K videos by SHA-256. Its commits carry an `Assisted-by: Claude` trailer. It drafted no report text.
 
 [Instructor code mapping](TEACHING_CODE.md) · [data credits](https://y-yiqing.github.io/ds6600-wildlife-atlas/sources.html).
+
+OpenAI Codex adapted the source-video player and recording selector, linked the dashboard to dbdocs, and checked playback against the source recordings.

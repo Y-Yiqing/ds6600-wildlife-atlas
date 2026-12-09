@@ -4,12 +4,13 @@ import json
 import numpy as np
 import pandas as pd
 from functools import lru_cache
+from pathlib import Path
 from dash import Dash, dcc, html, Input, Output, State, ALL as EVERY, ctx, no_update
 import dash_bootstrap_components as dbc
 import plotly.express as px
 from flask import jsonify
 from . import queries as q
-from .extract import MAM, CSV_DIR
+from .extract import MAM, CSV_DIR, BRIS
 
 # Add a custom style sheet to control how the dashboard looks
 # (Kropko, contrans2026/app_render_example.py lines 44-49; same pattern, a lighter Bootswatch theme).
@@ -19,7 +20,7 @@ external_stylesheets = [dbc.themes.FLATLY]
 app = Dash(__name__, external_stylesheets=external_stylesheets, title="Wildlife Behavior Atlas")
 server = app.server
 REPO = "https://github.com/Y-Yiqing/ds6600-wildlife-atlas"
-DOC = "https://y-yiqing.github.io/ds6600-wildlife-atlas/"
+DOC = "https://dbdocs.io/y-yiqing/ds6600-wildlife-atlas"
 ALL = "all"
 SOURCES = {"mammalps": "MammAlps (Swiss Alps wildlife)", "panaf500": "PanAf500 (African apes)"}
 NAMES = {"mammalps": "MammAlps", "panaf20k": "PanAf20K", "panaf500": "PanAf500"}
@@ -68,7 +69,7 @@ def grid(df, labels=None):
     for c in display.columns:
         if display[c].dtype == bool:
             display[c] = display[c].map({True: "Yes", False: "No"})
-    display = display.fillna("—").astype(str)
+    display = display.astype("string").fillna("—")
     display.columns = [labels.get(k, nice(k)) for k in display.columns]
     # Kropko, contrans2026/app_render_example.py line 127 (fixed link in TEACHING_CODE.md).
     return dbc.Table.from_dataframe(
@@ -78,6 +79,66 @@ def grid(df, labels=None):
 
 ACCENT = "#2c7a6b"  # one accent color for every chart
 MUTED = "#b8c4bf"  # the comparison group
+
+
+def player(folder, vid):
+    """Stream an ape clip from the University of Bristol deposit; nothing is copied to this site."""
+    url = f"{BRIS}{folder}/videos/{vid}.mp4"
+    return html.Figure(
+        [
+            html.Video(
+                src=url,
+                key=url,
+                controls=True,
+                preload="metadata",
+                title=f"{folder} camera-trap recording {vid}",
+                className="w-100 rounded bg-dark",
+                style={"maxHeight": "350px", "aspectRatio": "16 / 9", "objectFit": "contain"},
+            ),
+            html.Figcaption(
+                [
+                    html.Span(f"{folder} · {vid} · University of Bristol", className="me-2"),
+                    link("Open original MP4", url),
+                ],
+                className="text-muted small mt-1",
+            ),
+        ],
+        className="mb-2",
+    )
+
+
+@lru_cache(maxsize=1)
+def mammalps_media():
+    return json.loads(Path(__file__).with_name("mammalps-media.json").read_text())
+
+
+def mammalps_player(vid):
+    entry = mammalps_media().get(vid)
+    if entry is None:
+        return note("The release has no playback entry for this recording.")
+    return html.Figure(
+        [
+            html.Button(
+                f"Play MammAlps recording ({entry['compressed'] / 1_000_000:.1f} MB)",
+                className="btn btn-primary",
+                type="button",
+                **{"data-load-mammalps": "true"},
+            ),
+            html.Span(role="status", className="ms-2 small"),
+            html.Video(
+                controls=True, hidden=True, preload="none",
+                title=f"MammAlps camera-trap recording {vid}",
+                className="w-100 rounded bg-dark", style={"maxHeight": "350px"},
+            ),
+            html.Figcaption(
+                [f"{vid} · Gabeff et al. · ", link("MammAlps v3 on Zenodo", MAM),
+                 " · ", link("CC BY-NC 4.0", "https://creativecommons.org/licenses/by-nc/4.0/")],
+                className="text-muted small mt-1",
+            ),
+        ],
+        key=vid, className="mb-3",
+        **{"data-recording": vid, **{f"data-{k}": str(v) for k, v in entry.items()}},
+    )
 
 
 def note(text):
@@ -146,9 +207,10 @@ def show(label, a, b, mode="both"):
     return dbc.Button(
         label,
         id={"type": "show", "index": f"{a}|{b}|{mode}"},
-        color="link",
+        color="primary",
+        outline=True,
         size="sm",
-        className="p-0 ms-1 align-baseline",
+        className="py-0 px-2 ms-2 align-baseline",
     )
 
 
@@ -226,6 +288,7 @@ def layout_for(release):
     )
     return dbc.Container(
         [
+            dcc.Location(id="atlas-location", refresh=False),
             html.Header(
                 [
                     html.Div("DS 6600 · Field annotations", className="text-uppercase small fw-semibold mt-4"),
@@ -299,9 +362,25 @@ def layout_for(release):
                                 ),
                                 html.P(id="clip-count", className="fs-4 fw-semibold mb-1", role="status"),
                                 html.P(id="contrast"),
-                                dcc.Graph(
-                                    id="clip-plot",
-                                    config={"displayModeBar": False, "responsive": True},
+                                dbc.Row(
+                                    [
+                                        dbc.Col(
+                                            [
+                                                html.H3("Watch a matching clip", className="h4"),
+                                                dbc.Row([field("Recording on this results page", "watch", [], None, 12)]),
+                                                html.Div(id="watch-player", **{"aria-live": "polite"}),
+                                            ],
+                                            xs=12, lg=6,
+                                        ),
+                                        dbc.Col(
+                                            dcc.Graph(
+                                                id="clip-plot",
+                                                config={"displayModeBar": False, "responsive": True},
+                                            ),
+                                            xs=12, lg=6,
+                                        ),
+                                    ],
+                                    className="gy-3 align-items-start",
                                 ),
                                 html.H3("All pairs at a glance", className="h4 mt-4"),
                                 html.P(
@@ -364,9 +443,9 @@ def layout_for(release):
                         value="frames",
                         children=html.Section(
                             [
-                                html.H2("Which animal did what, in which frame?", className="h3 mt-4"),
-                                html.P("Each row is one animal in one video frame.", className="mb-1"),
-                                note("Annotators label every frame, so one short clip gives hundreds of rows."),
+                                html.H2("What is the animal doing in this frame?", className="h3 mt-4"),
+                                html.P("Choose a recording to watch, then compare the footage with the frame annotations below.", className="mb-1"),
+                                note("Each row describes one animal in one frame. Two animals in the same frame have separate rows."),
                                 controls(
                                     dbc.Row(
                                         [
@@ -394,7 +473,7 @@ def layout_for(release):
                                 html.P(id="frame-count", className="fs-4 fw-semibold mb-2", role="status"),
                                 dbc.Row(
                                     [
-                                        field("Open one of these videos", "video", [], None, 8),
+                                        field("Recording", "video", [], None, 8),
                                         dbc.Col(
                                             dbc.Button(
                                                 "Download this video list (CSV)",
@@ -487,10 +566,10 @@ def layout_for(release):
                                             "test videos are PanAf500 training videos, so check the links before training "
                                             "on one and testing on the other."
                                         ),
-                                        html.Li("No videos or exact camera locations are hosted here."),
+                                        html.Li("No videos or exact camera locations are hosted here. Ape clips play straight from the Bristol deposit."),
                                     ]
                                 ),
-                                link("Database dictionary, diagram and source credits", DOC),
+                                link("Database dictionary and ER diagram on dbdocs", DOC),
                             ],
                             className="pb-4",
                         ),
@@ -516,6 +595,17 @@ app.layout = html.Main("Loading the atlas…")
 app.validation_layout = html.Div([])
 app.config.suppress_callback_exceptions = True
 app.layout = make_layout
+
+
+app.clientside_callback(
+    """function(path) {
+        return path === "/frames" ? "frames" : dash_clientside.no_update;
+    }""",
+    Output("view", "value", allow_duplicate=True),
+    Input("atlas-location", "pathname"),
+    prevent_initial_call="initial_duplicate",
+)
+
 
 
 def times(n, d, n2, d2):
@@ -694,6 +784,8 @@ app.clientside_callback(
 
 @app.callback(
     Output("clip-rows", "children"),
+    Output("watch", "options"),
+    Output("watch", "value"),
     Input("tag-a", "value"),
     Input("tag-b", "value"),
     Input("quality", "value"),
@@ -702,10 +794,23 @@ app.clientside_callback(
     Input("list-mode", "value"),
 )
 def clips_page(a, b, quality, page, split=ALL, mode="both"):
-    return grid(
-        q.clip_ids(a, b, bool(quality), page or 0, split, mode),
-        CLIP_COLUMNS,
-    )
+    rows = q.clip_ids(a, b, bool(quality), page or 0, split, mode)
+    ids = rows.video_id.tolist()
+    return grid(rows, CLIP_COLUMNS), [{"label": i, "value": i} for i in ids], (ids[0] if ids else None)
+
+
+@app.callback(Output("watch-player", "children"), Input("watch", "value"))
+def watch(vid):
+    if not vid:
+        return note("No clips match this selection. Try another tag, split or list mode.")
+    labels = q.read(
+        "SELECT label FROM video_labels WHERE source_id='panaf20k' AND video_id=:v ORDER BY label",
+        v=vid,
+    ).label
+    return [
+        player("PanAf20K", vid),
+        html.P([html.Strong("Whole-video tags: "), ", ".join(nice(tag) for tag in labels)], className="small"),
+    ]
 
 
 CLIP_COLUMNS = {
@@ -784,10 +889,15 @@ def frames(s, a, b):
         }
         for r in found.itertuples()
     ]
+    # For searches across both datasets, start with a directly streamable MP4.
+    selected = next(
+        (c["value"] for c in choices if c["value"].startswith("panaf500|")),
+        choices[0]["value"] if choices else None,
+    )
     return (
         f"{len(found):,} matching videos · {int(found.annotations.sum()):,} animal-in-frame rows",
         choices,
-        (choices[0]["value"] if choices else None),
+        selected,
     )
 
 
@@ -818,8 +928,9 @@ def detail(v, animal, action):
             ],
             className="mb-1",
         ),
+        player("PanAf500", i) if s == "panaf500" else mammalps_player(i),
         *twin_line(s, i),
-        note("First 8 matching rows, in frame order. Numbers match the source file. Box = position in pixels."),
+        note("Showing up to eight matching annotations in frame order. Frame and animal IDs follow the source file. Bounding boxes use pixel coordinates."),
         grid(
             rows,
             {

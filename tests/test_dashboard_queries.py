@@ -116,3 +116,38 @@ def test_video_list_matches_csv_for_every_pair(dashboard, mode):
                 if v.startswith("@")
             )
             assert got == want, (a, b, mode)
+
+
+def test_clip_player_tracks_filtered_result(dashboard):
+    from src import app
+
+    _, options, selected = app.clips_page("tool_use", "feeding", [], 0)
+    with (SAMPLE / "panaf20k_test.csv").open() as f:
+        rows = list(csv.DictReader(f))
+    expected_ids = sorted(row["video"] for row in rows if row["tool_use"] == row["feeding"] == "True")
+    assert [option["value"] for option in options] == expected_ids
+    figure, caption = app.watch(selected)
+    source = next(row for row in rows if row["video"] == selected)
+    expected_labels = sorted(app.nice(tag) for tag in TAGS if source[tag] == "True")
+    assert caption.children[1] == ", ".join(expected_labels)
+    assert figure.children[0].controls
+    assert figure.children[0].src.endswith(f"/PanAf20K/videos/{selected}.mp4")
+    assert figure.children[1].children[1].href == figure.children[0].src
+    _, options, selected = app.clips_page("feeding", "feeding", [], 0, mode="first_only")
+    assert options == [] and selected is None
+    assert "No clips match" in app.watch(selected).children
+
+def test_frame_view_selects_and_identifies_its_recording(dashboard):
+    from pathlib import Path
+    from src import app
+
+    _, _, selected = app.frames("all", "all", "walking")
+    assert selected == "panaf500|1nMkeYyJVn"
+    _, _, selected = app.frames("mammalps", "all", "walking")
+    assert selected == "mammalps|S1_C1_E4_V0016"
+    source_id, vid = selected.split("|")
+    figure = next(child for child in app.detail(selected, "all", "walking") if child._type == "Figure")
+    assert figure.to_plotly_json()["props"]["data-recording"] == vid
+    expected = {Path(name).stem for name in json.loads((SAMPLE.parents[1] / "tools/mammalps-members.json").read_text())}
+    assert set(app.mammalps_media()) == expected
+    assert app.frames(source_id, "gorilla", "walking")[2] is None

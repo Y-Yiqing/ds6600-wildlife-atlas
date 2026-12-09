@@ -1,17 +1,17 @@
 # How to review Wildlife Behavior Atlas
 
-Open the [dashboard](https://ds6600-wildlife-atlas.onrender.com), the [field guide](https://y-yiqing.github.io/ds6600-wildlife-atlas/), and this repository in a private window. All three are public. A sleeping free Render instance can take roughly a minute to wake. The [health endpoint](https://ds6600-wildlife-atlas.onrender.com/health) should return status `ok` and `source_videos` of 18593. These are source-qualified IDs.
+Open the [dashboard](https://ds6600-wildlife-atlas.onrender.com), the [field guide](https://dbdocs.io/y-yiqing/ds6600-wildlife-atlas), and this repository in a private window. All three are public. A sleeping free Render instance can take roughly a minute to wake. The [health endpoint](https://ds6600-wildlife-atlas.onrender.com/health) should return status `ok` and `source_videos` of 18593. These are source-qualified IDs.
 
 ## Eight visitor checks
 
 | Action | What to look for in the full release |
 |---|---|
-| Open **Behaviors seen together**. Leave tool use and feeding selected. | 1,095 of 1,153 videos (95.0%). Among the 14,481 videos without tool use, 5,209 are tagged feeding (36.0%), so feeding is 2.6 times as common with tool use. Choosing *Test* under **Official split** gives 220 of 232. The two groups have different denominators. |
+| Open **Behaviors seen together**. Leave tool use and feeding selected. | 1,095 of 1,153 videos (95.0%). Among the 14,481 videos without tool use, 5,209 are tagged feeding (36.0%), so feeding is 2.6 times as common with tool use. Choosing *Test* under **Official split** gives 220 of 232. Under **Watch a matching clip**, play a recording and compare its whole-video tags with the two groups in the chart. |
 | Move from results page 1 to 2, then tick the box that leaves out doubtful “no behaviour” videos. | The video IDs change on page 2. The box resets the page and gives 1,091 of 1,149, with 15,583 videos counted. The 51 doubtful videos stay in the release. |
 | Click any square of the heatmap that is not on the diagonal. | Both menus switch to that square's row and column, and the sentence, bar chart and table update. Hover shows the counts behind the colour. |
-| Open **Animals, frame by frame**, keep both datasets, all animals, walking. Then pick a video. | 1,124 matching videos and 251,409 animal-in-frame rows. The first eight rows show the original frame and animal numbers. The link opens the JSON or the archive. |
+| Open **Animals, frame by frame**, keep both datasets, all animals, walking. Then pick a video. | 1,124 matching videos and 251,409 animal-in-frame rows. The default selection plays a PanAf500 clip. Select MammAlps and use its play button to load the selected original recording from Zenodo. The first eight rows show the original frame and animal numbers. The link opens the JSON or the archive. |
 | Read the box **What the data shows**, then click *List them*. | The list switches to *First tag only* and shows the 58 videos tagged tool use without feeding, 12 per page. *Download the full list (CSV)* saves all 58. Three of them have a frame-by-frame copy in PanAf500. |
-| Choose PanAf500 with all animals and any action, then pick the video Jje56HoTu7. | The detail names its byte-identical PanAf20K copy acp0005a9x (test split) and that copy's tags, which include tool use but not feeding. |
+| Choose PanAf500 with all animals and any action, then pick the video Jje56HoTu7. | The clip plays from the Bristol deposit. The detail names its byte-identical PanAf20K copy acp0005a9x (test split) and that copy's tags, which include tool use but not feeding. |
 | Choose PanAf500, gorilla, walking. Then open the animal menu. | The search shows a GBIF match at genus level (Gorilla). The animal and action menus list only what PanAf500 contains, so red deer is not offered. |
 | Open **Where the data comes from**, then the database guide. Repeat a search at phone width. | Each source says what one record describes. In the guide, find the compound observation key and an SQL example. Controls work without sideways scrolling at 390 px. |
 
@@ -37,7 +37,7 @@ The [Canvas assignment and rubric](https://canvas.its.virginia.edu/courses/18120
 | Ease of database use | 4 | A visitor can navigate by table, see what one row represents and reproduce a labelled video lookup using the example SQL. |
 | Repo organization and clarity | 12 | [README](README.md), original vs. processed storage, labelled sample, source selection manifests, [instructor code mapping](TEACHING_CODE.md) and a separate AI disclosure. |
 | Runnable repository | 10 | Original Dockerfile, pinned Python packages, placeholder-only environment example, a seeded Compose sample, a [full public CI rebuild](https://github.com/Y-Yiqing/ds6600-wildlife-atlas/actions/workflows/pipeline.yml). |
-| Offline validation | 8 | 32 [tests](tests) on the committed, [documented sample](data/sample/README.md), with no network. Deliberate failures include a duplicate frame, an orphaned taxonomy key, a malformed flag, a GBIF name or rank change and a video match that is not one-to-one. The dashboard SQL is run through DuckDB and compared with counts from the files. `python tools/check_planted_bugs.py` plants six known bugs one at a time; each one makes pytest fail. |
+| Offline validation | 8 | 34 [tests](tests) on the committed, [documented sample](data/sample/README.md), with no network. Deliberate failures include a duplicate frame, an orphaned taxonomy key, a malformed flag, a GBIF name or rank change and a video match that is not one-to-one. The dashboard SQL is run through DuckDB and compared with counts from the files. `python tools/check_planted_bugs.py` plants six known bugs one at a time; each one makes pytest fail. |
 
 ## Reproduce the checks
 

@@ -1,5 +1,5 @@
 """Manual-audit companion: checks the actual Dash UI in an isolated Chromium session."""
-import argparse, os, json
+import argparse, os, json, re
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -24,7 +24,7 @@ with sync_playwright() as pw:
         scope.locator(".Select-control").click()
         search = scope.locator("input")
         search.fill(option)
-        search.press("Enter")
+        scope.locator(".VirtualizedSelectOption").filter(has_text=re.compile(re.escape(option), re.I)).first.click()
 
     if not args.sample:
         expect(page.locator("#clip-count")).to_contain_text("1,095 of 1,153")
@@ -70,6 +70,7 @@ with sync_playwright() as pw:
     # Menus list only what the chosen dataset contains: switching away from MammAlps drops red deer.
     choose("src", "mammalps")
     choose("animal", "red deer")
+    expect(page.locator("#animal .Select-value-label")).to_have_text("red deer")
     choose("src", "panaf500")
     expect(page.locator("#animal .Select-value-label")).to_have_text("All animals")
     if not args.sample:
